@@ -69,6 +69,7 @@ public class ModuleManager {
         // QOL - smoother play
         register(new ToggleSprintModule());
         register(new MouseTweaksModule());
+        register(new AutoTradeModule());
         register(new ArmorSwapModule());
         register(new SmoothHotbarModule());
         register(new ShulkerPreviewModule());

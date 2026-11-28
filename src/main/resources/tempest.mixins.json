@@ -9,6 +9,7 @@
     "GameRendererMixin",
     "HandledScreenMixin",
     "InGameHudMixin",
+    "MerchantScreenMixin",
     "MinecraftClientMixin",
     "MouseMixin",
     "SpriteContentsMixin"

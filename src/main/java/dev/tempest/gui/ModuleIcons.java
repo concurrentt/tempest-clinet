@@ -52,6 +52,7 @@ public final class ModuleIcons {
         MODULES.put("server_setups", Items.WRITABLE_BOOK);
         MODULES.put("light_levels", Items.TORCH);
         MODULES.put("mouse_tweaks", Items.HOPPER);
+        MODULES.put("auto_trade", Items.EMERALD);
         MODULES.put("shulker_preview", Items.SHULKER_BOX);
         MODULES.put("toggle_sprint", Items.LEATHER_BOOTS);
         MODULES.put("death_location", Items.SKELETON_SKULL);

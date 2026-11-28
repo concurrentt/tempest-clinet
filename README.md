@@ -1,3 +1,10 @@
+## 0.21.26 - Auto Trade
+- New Auto Trade mod (QoL, on by default): villager trading gets an "Auto Trade" button above the window. Click a
+  trade, press the button, and Tempest repeats that trade - and only that one - filling the slots from your
+  inventory and taking the result each time. It stops on its own when the villager is out of stock, you run out
+  of items or your inventory is full, and tells you how many trades it did. Press it again, pick another trade or
+  close the window to stop. Delay (ticks between steps) is in its settings.
+
 ## 0.21.25 - Every menu in the Tempest Editor, hovering items
 - Tempest Editor has a new Menus group, so every kind of menu can get a look and be made see-through (Transparent
   switch + Opacity slider on each):

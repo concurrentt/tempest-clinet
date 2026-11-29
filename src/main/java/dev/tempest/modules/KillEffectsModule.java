@@ -136,6 +136,19 @@ public final class KillEffectsModule extends Module {
         start(victim.getEntityPos(), victim.getHeight());
     }
 
+    /**
+     * Mace hit effects (from MaceEffectsModule) share this engine: kind 0 Ground Slam, 1 Thunder Hammer, 2 Shatter.
+     * {@code power} 1..3 grows with how far you fell (a smash attack hits harder, so it looks bigger).
+     */
+    public static void startMace(Vec3d pos, double height, int kind, float power) {
+        synchronized (RUNNING) {
+            if (RUNNING.size() >= 4) RUNNING.remove(0);
+            Running r = new Running(Running.MACE_BASE + Math.max(0, Math.min(2, kind)), pos, Math.max(0.8, height), RNG.nextLong());
+            r.power = Math.max(1f, Math.min(3f, power));
+            RUNNING.add(r);
+        }
+    }
+
     private static void start(Vec3d pos, double height) {
         KillEffectsModule m = ModuleManager.get(KillEffectsModule.class);
         if (m == null) return;
@@ -411,6 +424,9 @@ public final class KillEffectsModule extends Module {
         int boltStrike = -1;
         Vector3f[] dirs;              // Starburst directions
         Embers embers, embers2;
+        static final int MACE_BASE = 10;
+        float power = 1f;             // mace effects: 1 = normal hit .. 3 = big smash
+        List<Vector3f[]> cracks;      // mace: jagged lines across the ground
 
         Running(int kind, Vec3d at, double h, long seed) {
             this.kind = kind;
@@ -423,6 +439,7 @@ public final class KillEffectsModule extends Module {
         float seconds() { return (System.nanoTime() - start) / 1e9f; }
 
         float duration() {
+            if (kind >= MACE_BASE) return 1.1f + 0.25f * (power - 1f);
             return switch (kind) { case 1 -> 2.0f; case 2 -> 2.0f; case 3 -> 2.2f; case 4 -> 2.8f; default -> 2.4f; };
         }
 
@@ -446,6 +463,7 @@ public final class KillEffectsModule extends Module {
             Vector3f o = new Vector3f((float) (at.x - cam.x), (float) (at.y - cam.y), (float) (at.z - cam.z));
             float out = clamp((duration() - s) / 0.6f);              // everything fades out at the end
             int segs = detail >= 1f ? 14 : detail >= 0.7f ? 10 : 8;
+            if (kind >= MACE_BASE) { mace(g, o, s, clamp((duration() - s) / 0.45f), p, segs, detail); return; }
             // shared grounding: a pool of light under the body that blooms and fades
             Vector3f ground = new Vector3f(o).add(0, 0.04f, 0);
             g.disc(ground, 1.4f + 1.2f * easeOut(s / 0.5f), p.accent(), 0.42f * clamp(1f - s / 1.4f), segs + 6);
@@ -456,6 +474,125 @@ public final class KillEffectsModule extends Module {
                 case 3 -> starburst(g, o, s, out, p, segs, detail);
                 case 4 -> ascension(g, o, s, out, p, segs, detail);
                 default -> spiral(g, o, s, out, p, segs, detail);
+            }
+        }
+
+        // ------------------------------------------------------------ mace hits
+        private void mace(G g, Vector3f o, float s, float out, Palette p, int segs, float detail) {
+            float P = power;
+            Vector3f hit = new Vector3f(o).add(0, h * 0.6f, 0);
+            // every style starts with a white-hot burst where the mace lands
+            g.glow(hit, (1.0f + 0.7f * P) * easeOut(s / 0.1f), p.hot(), 0.9f * clamp(1f - s / 0.25f), segs + 4);
+            g.glow(hit, (0.4f + 0.2f * P), 0xFFFFFF, clamp(1f - s / 0.12f), segs);
+            g.flare(hit, (1.8f + 1.2f * P) * easeOut(s / 0.08f), 0.07f, 0xFFFFFF, clamp(1f - s / 0.28f));
+            switch (kind - MACE_BASE) {
+                case 1 -> maceThunder(g, o, hit, s, out, p, segs, detail);
+                case 2 -> maceShatter(g, o, hit, s, out, p, segs, detail);
+                default -> maceSlam(g, o, s, out, p, segs, detail);
+            }
+        }
+
+        /** Glowing cracks shoot across the ground, two shockwave rings roll out, dust and grit kick up. */
+        private void maceSlam(G g, Vector3f o, float s, float out, Palette p, int segs, float detail) {
+            float P = power;
+            if (cracks == null) cracks = buildCracks(Math.round((6 + 2 * P) * Math.max(0.6f, detail)), 1.4f + 0.9f * P);
+            if (embers == null) embers = new Embers(rnd, Math.round(22 + 10 * P), new Vector3f(0, 0.1f, 0), 4.5f + 1.5f * P, 0.35f, 1.5f,
+                    13f, 2.8f, 0.0f, 0.4f, 0.9f, new int[]{p.deep(), p.accent(), p.tint()});
+            Vector3f ground = new Vector3f(o).add(0, 0.05f, 0);
+            g.disc(ground, (1.0f + 0.9f * P) * easeOut(s / 0.25f), p.accent(), 0.55f * clamp(1f - s / 0.7f), segs + 6);
+            g.disc(ground, 0.6f + 0.2f * P, p.hot(), 0.5f * clamp(1f - s / 0.3f), segs);
+            drawCracks(g, o, s, out, p, 0.14f);
+            float reach = 1.8f + 1.4f * P;
+            g.ring(ground, 0.3f + reach * easeOut(s / 0.55f), 0.55f, p.accent(), 0.9f * clamp(1f - s / 0.75f), 56);
+            if (s > 0.08f) g.ring(ground, 0.3f + reach * 0.7f * easeOut((s - 0.08f) / 0.55f), 0.25f, p.hot(), 0.85f * clamp(1f - (s - 0.08f) / 0.6f), 48);
+            embers.draw(g, o, s, out, detail);
+        }
+
+        /** A lightning bolt drops onto the target, electric arcs crackle along the ground, sparks fly. */
+        private void maceThunder(G g, Vector3f o, Vector3f hit, float s, float out, Palette p, int segs, float detail) {
+            float P = power;
+            if (bolt == null) bolt = buildBolt(new Random(seed));
+            if (cracks == null) cracks = buildCracks(Math.round((5 + 2 * P) * Math.max(0.6f, detail)), 1.1f + 0.7f * P);
+            if (embers == null) embers = new Embers(rnd, Math.round(20 + 10 * P), new Vector3f(0, h * 0.6f, 0), 5.5f, 0.6f, 1f, 12f, 2.4f,
+                    0.0f, 0.35f, 0.8f, new int[]{p.hot(), p.tint(), p.accent()});
+            float strike = (0.65f + 0.35f * (float) Math.abs(Math.sin(s * 61))) * clamp(1f - (s - 0.1f) / 0.18f);
+            if (strike > 0f) {
+                for (int i = 0; i + 1 < bolt.size(); i++) {
+                    Vector3f a = bolt.get(i), b = bolt.get(i + 1);
+                    if (a == null || b == null) continue;
+                    Vector3f pa = new Vector3f(o).add(a), pb = new Vector3f(o).add(b);
+                    g.ribbon(pa, pb, 1.2f, p.deep(), 0.22f * strike, 0.22f * strike);
+                    g.ribbon(pa, pb, 0.42f, p.accent(), 0.55f * strike, 0.55f * strike);
+                    g.ribbon(pa, pb, 0.12f, 0xFFFFFF, strike, strike);
+                }
+            }
+            Vector3f ground = new Vector3f(o).add(0, 0.05f, 0);
+            g.disc(ground, 1.2f + 0.6f * P, p.tint(), 0.5f * clamp(1f - s / 0.5f), segs + 4);
+            // the arcs flicker on and off
+            float flick = (float) Math.abs(Math.sin(s * 37 + seed % 7)) > 0.35f ? 1f : 0.35f;
+            drawCracks(g, o, s, out * flick, p, 0.1f);
+            g.ring(ground, 0.3f + (1.4f + 0.9f * P) * easeOut(s / 0.4f), 0.3f, p.tint(), 0.8f * clamp(1f - s / 0.6f), 48);
+            embers.draw(g, o, s, out, detail);
+        }
+
+        /** A crystal dome bursts outward from the hit, shards fly up and rain back down, rays of light. */
+        private void maceShatter(G g, Vector3f o, Vector3f hit, float s, float out, Palette p, int segs, float detail) {
+            float P = power;
+            if (embers == null) embers = new Embers(rnd, Math.round(26 + 12 * P), new Vector3f(0, h * 0.6f, 0), 6.0f + P, 1.1f, 1.1f,
+                    16f, 1.6f, 0.0f, 0.6f, 1.1f, new int[]{p.hot(), p.tint(), 0xFFFFFF});
+            if (dirs == null) {
+                int n = Math.round(10 + 4 * P);
+                dirs = new Vector3f[n];
+                for (int i = 0; i < n; i++) dirs[i] = new Vector3f(rnd.nextFloat() - 0.5f, rnd.nextFloat() * 0.8f - 0.2f, rnd.nextFloat() - 0.5f).normalize();
+            }
+            float rays = clamp(1f - s / 0.35f);
+            for (Vector3f d : dirs) g.shaft(hit, d, (1.2f + 0.6f * P) * easeOut(s / 0.12f), 0.22f, p.tint(), 0.6f * rays);
+            float dome = easeOut(s / 0.45f), domeA = 0.6f * clamp(1f - s / 0.6f);
+            int lat = Math.max(3, Math.round(5 * detail));
+            float R = (0.3f + (1.3f + 0.6f * P) * dome);
+            for (int i = 0; i < lat; i++) {
+                double phi = (i + 0.5) / lat * Math.PI / 2;
+                g.ring(new Vector3f(o).add(0, (float) (R * Math.sin(phi)) + 0.05f, 0), (float) (R * Math.cos(phi)), 0.1f,
+                        i % 2 == 0 ? p.hot() : p.tint(), domeA * (1f - i / (float) lat * 0.5f), 40);
+            }
+            g.disc(new Vector3f(o).add(0, 0.05f, 0), 1.0f + 0.5f * P, p.accent(), 0.45f * clamp(1f - s / 0.6f), segs + 4);
+            embers.draw(g, o, s, out, detail);
+        }
+
+        /** Jagged lines from the centre outward along the ground (relative to the feet). */
+        private List<Vector3f[]> buildCracks(int n, float len) {
+            List<Vector3f[]> list = new ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                double ang = i * Math.PI * 2 / n + (rnd.nextFloat() - 0.5f) * 0.6f;
+                float l = len * (0.6f + rnd.nextFloat() * 0.6f);
+                Vector3f[] pts = new Vector3f[6];
+                for (int j = 0; j < pts.length; j++) {
+                    float r = 0.2f + l * j / (pts.length - 1f);
+                    ang += (rnd.nextFloat() - 0.5f) * 0.55f;
+                    pts[j] = new Vector3f((float) Math.cos(ang) * r, 0.05f, (float) Math.sin(ang) * r);
+                }
+                list.add(pts);
+            }
+            return list;
+        }
+
+        /** The cracks race outward in the first 0.15 s, glow, then cool and fade. */
+        private void drawCracks(G g, Vector3f o, float s, float out, Palette p, float width) {
+            if (cracks == null) return;
+            float grow = easeOut(s / 0.15f);
+            float heat = clamp(1f - s / 0.5f);
+            int col = Draw.lerpColor(0xFF000000 | p.accent(), 0xFF000000 | p.hot(), heat) & 0xFFFFFF;
+            for (Vector3f[] c : cracks) {
+                float reach = grow * (c.length - 1);
+                for (int j = 0; j + 1 < c.length; j++) {
+                    if (j >= reach) break;
+                    float f = Math.min(1f, reach - j);
+                    Vector3f a = new Vector3f(o).add(c[j]);
+                    Vector3f b = new Vector3f(o).add(new Vector3f(c[j]).lerp(c[j + 1], f));
+                    float fade = (1f - j / (float) c.length * 0.6f) * out;
+                    g.ribbon(a, b, width * 3f, p.deep(), 0.35f * fade, 0.3f * fade);
+                    g.ribbon(a, b, width, col, 0.95f * fade, 0.85f * fade);
+                }
             }
         }
 

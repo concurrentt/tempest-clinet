@@ -70,6 +70,7 @@ public class ModuleManager {
         register(new ToggleSprintModule());
         register(new MouseTweaksModule());
         register(new AutoTradeModule());
+        register(new MaceEffectsModule());
         register(new ArmorSwapModule());
         register(new SmoothHotbarModule());
         register(new ShulkerPreviewModule());

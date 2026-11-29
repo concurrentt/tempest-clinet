@@ -36,33 +36,33 @@ public class InGameHudMixin {
                 || client.currentScreen instanceof dev.tempest.gui.HudEditorScreen) ci.cancel();
     }
 
-    @Inject(method = "renderStatusEffectOverlay", at = @At("RETURN"))
+    /** Potion Timers HUD on: it shows the effects itself, so the vanilla icons in the corner are hidden. */
+    @Inject(method = "renderStatusEffectOverlay", at = @At("HEAD"), cancellable = true, require = 0)
+    private void tempest$hideVanillaEffects(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
+        if (dev.tempest.modules.PotionModule.replacesVanilla()) ci.cancel();
+    }
+
+    /**
+     * Time left under each vanilla effect icon. Laid out exactly like vanilla does it (same order, good effects on
+     * the top row and bad ones below, each row counted from the right), so every time sits under its own icon.
+     */
+    @Inject(method = "renderStatusEffectOverlay", at = @At("RETURN"), require = 0)
     private void tempest$potionTimers(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
-        if (client.player == null) return;
+        if (client.player == null || dev.tempest.modules.PotionModule.replacesVanilla()) return;
+        if (client.currentScreen != null && client.currentScreen.showsStatusEffects()) return;   // vanilla hides them then
         Collection<StatusEffectInstance> effects = client.player.getStatusEffects();
         if (effects.isEmpty()) return;
-
         int screenW = context.getScaledWindowWidth();
-        int x = screenW - 25;
-        int y = 1;
-        int beneficialCount = 0;
-        for (StatusEffectInstance effect : effects) {
+        int top = client.isDemo() ? 16 : 1;
+        int good = 0, bad = 0;
+        for (StatusEffectInstance effect : com.google.common.collect.Ordering.natural().reverse().sortedCopy(effects)) {
             if (!effect.shouldShowIcon()) continue;
-            boolean beneficial = effect.getEffectType().value().isBeneficial();
-            // vanilla draws beneficial and non-beneficial in separate rows
-            int drawY = beneficial ? y : y + 26;
-            String dur = effect.isInfinite() ? "∞" : formatSeconds(effect.getDuration() / 20);
-            context.getMatrices().pushMatrix();
-            float scale = 0.7f;
-            context.getMatrices().scale(scale, scale);
-            int tw = client.textRenderer.getWidth(dur);
-            int ox = (int) ((x + 22 - tw * scale) / scale);
-            int oy = (int) ((drawY + 22 - 7 * scale) / scale);
-            context.drawText(client.textRenderer, dur, ox, oy, 0xFFFFFFFF, true);
-            context.getMatrices().popMatrix();
-
-            x -= 25;
-            if (beneficialCount++ > 100) break; // safety
+            int x, y;
+            if (effect.getEffectType().value().isBeneficial()) { good++; x = screenW - 25 * good; y = top; }
+            else { bad++; x = screenW - 25 * bad; y = top + 26; }
+            String dur = effect.isInfinite() ? "∞" : formatSeconds((effect.getDuration() + 19) / 20);
+            dev.tempest.gui.MenuKit.scaledCentered(context, client.textRenderer, dev.tempest.gui.Draw.uiText(dur),
+                    x + 12, y + 17, 0.6f, effect.getDuration() < 200 && !effect.isInfinite() ? 0xFFFF8080 : 0xFFFFFFFF, true);
         }
     }
 

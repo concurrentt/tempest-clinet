@@ -109,6 +109,7 @@ public abstract class HudModule extends Module {
 
     /** Draws with the per-element scale applied. */
     public final void render(DrawContext ctx, boolean preview) {
+        place(ctx);
         float s = (float) scale.get();
         int rx = x, ry = y;
         if (s != 1f) {
@@ -127,6 +128,12 @@ public abstract class HudModule extends Module {
         sw = Math.round(w * s);
         sh = Math.round(h * s);
     }
+
+    /** Lets an element move itself before drawing (e.g. hug a screen edge until you place it yourself). */
+    protected void place(DrawContext ctx) { }
+
+    /** True once you have dragged this element somewhere in the HUD editor. */
+    protected boolean placedByUser() { return TempestConfig.get().hud.get(getId()) != null; }
 
     /** @param preview true inside the HUD editor: draw sample data. Use x, y, w, h (logical units). */
     protected abstract void renderHud(DrawContext ctx, boolean preview);

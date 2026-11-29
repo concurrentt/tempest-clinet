@@ -1,3 +1,19 @@
+## 0.21.27 - Mace Effects, Potion Timers fixed
+- New Mace Effects mod (Visuals): hit someone with a mace and a glowing effect in your theme colour bursts where
+  it lands - the further you fell (a smash attack), the bigger it gets. Pick the Effect:
+  - Ground Slam: glowing cracks race across the ground, two shockwave rings roll out, dust kicks up.
+  - Thunder Hammer: a lightning bolt drops onto them and electric arcs crackle along the ground.
+  - Shatter: a crystal dome bursts out of the hit, shards fly up and rain down, rays of light.
+  - Random: a different one each hit.
+  "Only Smash Attacks" saves it for falling hits; it has its own sound (can be turned off). Only you see it.
+- Potion timers fixed:
+  - The times under the vanilla effect icons now sit under the right icon (they were laid out in a different order
+    from the icons, so after a re-splash a time could land on the wrong effect and look added up), and they no
+    longer float in the corner when your inventory is open.
+  - Potion Timers HUD: replaces the vanilla icons while it's on (no more two sets in the corner), stays where you
+    put it in the HUD editor (it used to snap back to the top-right), shows each effect once with its level, and
+    the last 10 seconds blink red.
+
 ## 0.21.26 - Auto Trade
 - New Auto Trade mod (QoL, on by default): villager trading gets an "Auto Trade" button above the window. Click a
   trade, press the button, and Tempest repeats that trade - and only that one - filling the slots from your

@@ -1,3 +1,8 @@
+## 0.21.28 - Medal clipping works again
+- The game window is called "Minecraft 1.21.11 - Tempest Client" again (it was just "Tempest Client 1.21.11").
+  Medal, OBS game capture and Discord find Minecraft by a window title that starts with "Minecraft", so with the
+  old title Medal didn't see the game and you couldn't clip.
+
 ## 0.21.27 - Mace Effects, Potion Timers fixed
 - New Mace Effects mod (Visuals): hit someone with a mace and a glowing effect in your theme colour bursts where
   it lands - the further you fell (a smash attack), the bigger it gets. Pick the Effect:

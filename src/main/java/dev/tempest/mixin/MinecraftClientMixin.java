@@ -17,12 +17,16 @@ public class MinecraftClientMixin {
         }
     }
 
-    /** Window title: "Tempest Client 1.21.11" instead of "Minecraft* 1.21.11 - Singleplayer". */
+    /**
+     * Window title: "Minecraft 1.21.11 - Tempest Client" instead of "Minecraft* 1.21.11 - Singleplayer".
+     * It has to start with "Minecraft": Medal, OBS game capture and Discord spot the game by its window title, and
+     * a title of just "Tempest Client" made Medal not see it (so no clipping).
+     */
     @Inject(method = "getWindowTitle", at = @At("RETURN"), cancellable = true, require = 0)
     private void tempest$windowTitle(CallbackInfoReturnable<String> cir) {
         String t = cir.getReturnValue();
         if (t != null && t.startsWith("Minecraft")) {
-            cir.setReturnValue(t.replaceFirst("^Minecraft\\*?\\s*(\\S+).*$", "Tempest Client $1"));
+            cir.setReturnValue(t.replaceFirst("^Minecraft\\*?\\s*(\\S+).*$", "Minecraft $1 - Tempest Client"));
         }
     }
 }

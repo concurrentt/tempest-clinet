@@ -26,6 +26,8 @@ public final class ServerPinger {
         public volatile long time;
         /** The server's 64x64 PNG icon from its status reply, if it sent one. */
         public volatile byte[] favicon;
+        /** The server's message of the day (its description), with its colours, or null. */
+        public volatile net.minecraft.text.Text motd;
         /** The server's own icon, or null. */
         public byte[] icon() { return favicon; }
     }
@@ -60,7 +62,7 @@ public final class ServerPinger {
         r.time = System.currentTimeMillis();
         if (old != null) {                           // keep showing the last icon and ping while the new ping runs
             r.favicon = old.favicon;
-            if (old.done && !old.failed) { r.pingMs = old.pingMs; r.online = old.online; r.max = old.max; }
+            if (old.done && !old.failed) { r.pingMs = old.pingMs; r.online = old.online; r.max = old.max; r.motd = old.motd; }
         }
         RESULTS.put(address, r);
         POOL.execute(() -> {
@@ -127,6 +129,12 @@ public final class ServerPinger {
                         }
                     }
                 } catch (Exception ignored) { }
+                try {
+                    if (o.has("description")) {
+                        r.motd = net.minecraft.text.TextCodecs.CODEC
+                                .parse(com.mojang.serialization.JsonOps.INSTANCE, o.get("description")).result().orElse(null);
+                    }
+                } catch (Throwable ignored) { }
                 JsonObject pl = o.getAsJsonObject("players");
                 if (pl != null) {
                     if (pl.has("online")) r.online = pl.get("online").getAsInt();

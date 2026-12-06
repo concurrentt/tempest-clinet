@@ -50,6 +50,8 @@ public class TempestMultiplayerScreen extends Screen {
     private int colX() { return (width - colW()) / 2; }
     private int headY() { return Math.max(14, Math.round(height * 0.07f)); }
     private int listTop() { return headY() + 38; }
+    private final ServerPreview preview = new ServerPreview();
+
     private int barY() { return height - 16 - BAR_H; }
     private int listH() { return barY() - 10 - listTop(); }
     private int addW() { return 64; }
@@ -196,6 +198,8 @@ public class TempestMultiplayerScreen extends Screen {
         MenuKit.flatButton(ctx, tr, "mp_connect", cx, by, connectW(), BAR_H, "play", "Connect", MenuKit.GREEN, Draw.hit(mx, my, cx, by, connectW(), BAR_H), hasText, e);
 
         address.render(ctx, mx, my, delta);
+        // live preview of the server being typed, just above the address bar
+        if (hasText) preview.draw(ctx, tr, address.getText(), x, by - ServerPreview.H - 6, w, e);
 
         if (tip != null) {
             int tw = Draw.textW(tr, tip) + 12;

@@ -1,3 +1,9 @@
+## 0.21.29 - Server preview while you type
+- Direct Connection now shows a live preview of the server you're typing, like a row in the server list: its
+  icon, the address, its message of the day (with colours), players online and ping - or "Can't connect to
+  server" if nothing answers. It waits until you stop typing for a moment before pinging.
+- The same preview pops up above the address bar on Tempest's Multiplayer screen while you type an address.
+
 ## 0.21.28 - Medal clipping works again
 - The game window is called "Minecraft 1.21.11 - Tempest Client" again (it was just "Tempest Client 1.21.11").
   Medal, OBS game capture and Discord find Minecraft by a window title that starts with "Minecraft", so with the

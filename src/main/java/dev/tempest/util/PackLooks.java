@@ -213,7 +213,8 @@ public final class PackLooks {
                     "dir:textures/mob_effect/"),
 
             sound("hit_sounds", "Hit Sounds", Items.IRON_SWORD, "entity.player.attack.strong", "entity.player.attack.weak",
-                    "entity.player.attack.crit", "entity.player.attack.sweep", "entity.player.attack.knockback", "entity.player.attack.nodamage"),
+                    "entity.player.attack.sweep", "entity.player.attack.knockback", "entity.player.attack.nodamage"),
+            sound("crit_sound", "Crit Sound", Items.DIAMOND_SWORD, "entity.player.attack.crit"),
             sound("hurt_sound", "Hurt Sound", Items.RED_DYE, "entity.player.hurt"),
             sound("explosion_sound", "Explosions", Items.TNT, "entity.generic.explode"),
             sound("totem_sound", "Totem Pop", Items.TOTEM_OF_UNDYING, "item.totem.use"),
@@ -251,8 +252,15 @@ public final class PackLooks {
             new SoundOption("Orb", "random/orb"), new SoundOption("Ding", "random/successful_hit"),
             new SoundOption("Pling", "note/pling"), new SoundOption("Bell", "note/bell"), new SoundOption("Hat", "note/hat"),
             new SoundOption("Pop", "random/pop"), new SoundOption("Click", "random/click"), new SoundOption("Level Up", "random/levelup"),
+            new SoundOption("Bass", "note/bass"), new SoundOption("Snare", "note/snare"), new SoundOption("Chime", "block/amethyst/shimmer"),
             new SoundOption("Muted", null),
     };
+
+    /** The look name for "the .ogg file you uploaded" (see CustomSounds). */
+    public static final String UPLOAD = "Your Sound";
+
+    /** Set when you upload a new file, so Apply rewrites the sounds even if the choice itself didn't change. */
+    public static boolean soundsDirty;
 
     public static SoundOption soundOption(String name) {
         for (SoundOption s : SOUNDS) if (s.name.equals(name)) return s;
@@ -264,13 +272,21 @@ public final class PackLooks {
         JsonObject root = new JsonObject();
         for (Category cat : CATEGORIES) {
             if (!cat.isSound()) continue;
-            SoundOption opt = soundOption(looks.getOrDefault(cat.id, Look.VANILLA).look());
-            if (opt == null) continue;
+            String look = looks.getOrDefault(cat.id, Look.VANILLA).look();
+            String file;
+            if (look.equals(UPLOAD)) {
+                if (!CustomSounds.copyToPack(cat.id)) continue;      // no file uploaded: leave it vanilla
+                file = CustomSounds.soundPath(cat.id);
+            } else {
+                SoundOption opt = soundOption(look);
+                if (opt == null) continue;
+                file = opt.file;
+            }
             for (String ev : cat.events) {
                 JsonObject e = new JsonObject();
                 e.addProperty("replace", true);
                 com.google.gson.JsonArray arr = new com.google.gson.JsonArray();
-                if (opt.file != null) arr.add(opt.file);
+                if (file != null) arr.add(file);
                 e.add("sounds", arr);
                 root.add(ev, e);
             }
@@ -490,7 +506,7 @@ public final class PackLooks {
         boolean soundsChanged = false;
         for (Category cat : CATEGORIES) {
             Look want = pending.getOrDefault(cat.id, Look.VANILLA);
-            if (same(want, appliedLook(cat.id))) continue;
+            if (same(want, appliedLook(cat.id)) && !(cat.isSound() && soundsDirty)) continue;
             if (cat.isSound()) {
                 if (want.look().equals("Vanilla")) applied().remove(cat.id); else applied().put(cat.id, want);
                 soundsChanged = true;
@@ -512,6 +528,7 @@ public final class PackLooks {
         }
         if (soundsChanged) {
             try { writeSounds(applied()); } catch (Exception e) { return "Couldn't write sounds: " + e.getMessage(); }
+            soundsDirty = false;
         }
         saveApplied();
         CustomPack.apply();

@@ -24,6 +24,7 @@ public class ClientPlayNetworkHandlerMixin {
         if (c.world == null) return;
         Entity e = packet.getEntity(c.world);
         TotemPopModule.onStatus(e, packet.getStatus());
+        dev.tempest.replay.ReplayRecorder.onStatus(e, packet.getStatus());
         ShieldFixesModule.onStatus(e, packet.getStatus());
         dev.tempest.modules.ShieldStatusModule.onStatus(e, packet.getStatus());
         if (packet.getStatus() == 3) AutoGgModule.onDeath(e);

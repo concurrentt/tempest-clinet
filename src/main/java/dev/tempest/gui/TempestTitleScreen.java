@@ -60,8 +60,11 @@ public class TempestTitleScreen extends Screen {
             y += promoH + gap;
         }
         y += 6;
-        buttons.add(new Btn("options", x, y, half, 20, "gear", "Options", null, 0, 0.21f));
-        buttons.add(new Btn("quit", x + half + gap, y, bw - half - gap, 20, "power", "Quit", null, 0, 0.24f));
+        // Options | Clips | Quit
+        int third = (bw - 2 * gap) / 3;
+        buttons.add(new Btn("options", x, y, third, 20, "gear", "Options", null, 0, 0.21f));
+        buttons.add(new Btn("replays", x + third + gap, y, third, 20, "film_camera", "Clips", null, 0, 0.225f));
+        buttons.add(new Btn("quit", x + 2 * (third + gap), y, bw - 2 * (third + gap), 20, "power", "Quit", null, 0, 0.24f));
 
         sideCards = width >= 720;
         // favourite servers in the top-left corner, your profile card in the top-right corner
@@ -456,6 +459,7 @@ public class TempestTitleScreen extends Screen {
                 case "mods" -> client.setScreen(ExpMenus.open(this));
                 case "visuals", "promo" -> client.setScreen(ClickGuiScreen.openTo(dev.tempest.module.Category.VISUALS, this));
                 case "options" -> client.setScreen(new OptionsScreen(this, client.options));
+                case "replays" -> client.setScreen(new dev.tempest.replay.ReplayLibraryScreen(this));
                 case "quit" -> client.scheduleStop();
                 default -> { }
             }

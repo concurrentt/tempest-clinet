@@ -71,6 +71,7 @@ public class TempestEditorScreen extends Screen {
     private Look pendingLook(Category c) { return pending.getOrDefault(c.id(), Look.VANILLA); }
 
     private boolean dirty() {
+        if (PackLooks.soundsDirty) return true;
         for (Category c : PackLooks.CATEGORIES) if (!PackLooks.same(pendingLook(c), PackLooks.appliedLook(c.id()))) return true;
         return false;
     }
@@ -101,6 +102,8 @@ public class TempestEditorScreen extends Screen {
         List<Option> out = new ArrayList<>();
         out.add(new Option("Vanilla", "Vanilla", "VANILLA", 0xFF9DA2B3));
         if (cat.isSound()) {
+            String up = dev.tempest.util.CustomSounds.name(cat.id());
+            out.add(new Option(PackLooks.UPLOAD, up == null ? "Upload…" : up, up == null ? "UPLOAD .OGG" : "YOURS", 0xFFB48CFF));
             for (PackLooks.SoundOption s : PackLooks.SOUNDS) out.add(new Option(s.name(), s.name(), "SOUND", 0xFF6FD3FF));
             return out;
         }
@@ -427,7 +430,9 @@ public class TempestEditorScreen extends Screen {
 
     private void drawThumb(DrawContext ctx, Option o, int x, int y, int s) {
         if (cat.isSound()) {
-            Icons.draw(ctx, o.key.equals("Muted") ? "power" : "note", x + s / 2 - 12, y + s / 2 - 12, 24, o.key.equals("Vanilla") ? 0xB0FFFFFF : 0xFFFFFFFF);
+            boolean up = o.key.equals(PackLooks.UPLOAD);
+            String ic = o.key.equals("Muted") ? "power" : up && dev.tempest.util.CustomSounds.file(cat.id()) == null ? "plus" : "note";
+            Icons.draw(ctx, ic, x + s / 2 - 12, y + s / 2 - 12, 24, o.key.equals("Vanilla") ? 0xB0FFFFFF : up ? 0xFFD9C8FF : 0xFFFFFFFF);
             return;
         }
         Identifier id = previews.get(o.key);
@@ -628,6 +633,12 @@ public class TempestEditorScreen extends Screen {
                 if (!Draw.hit(mx, my, cx, cy, CARD_W, CARD_H)) continue;
                 Option o = opts.get(i);
                 if (o.key.equals("Custom")) { pending.put(cat.id(), pendingLook(cat).withLook("Custom")); openPicker(); }
+                else if (o.key.equals(PackLooks.UPLOAD)) {
+                    // no file yet, or clicking your own sound again: pick a (new) .ogg file
+                    boolean picked = PackLooks.UPLOAD.equals(pendingLook(cat).look());
+                    if (dev.tempest.util.CustomSounds.file(cat.id()) == null || picked) { uploadSound(); return true; }
+                    pending.put(cat.id(), pendingLook(cat).withLook(o.key));
+                }
                 else pending.put(cat.id(), pendingLook(cat).withLook(o.key));
                 if (cat.isSound()) previewSound(o.key);
                 return true;
@@ -667,8 +678,22 @@ public class TempestEditorScreen extends Screen {
         return false;
     }
 
+    /** Opens the file picker for your own .ogg; once it's in, it's selected and played. */
+    private void uploadSound() {
+        Category target = cat;
+        flash("Pick an .ogg file…");
+        dev.tempest.util.CustomSounds.choose(target.id(), err -> {
+            if (err != null) { flash(err); return; }
+            pending.put(target.id(), pendingLook(target).withLook(PackLooks.UPLOAD));
+            PackLooks.soundsDirty = true;
+            flash("Got it - press Apply to use " + dev.tempest.util.CustomSounds.name(target.id()));
+            dev.tempest.util.CustomSounds.preview(target.id());
+        });
+    }
+
     private void previewSound(String key) {
         if (client == null) return;
+        if (key.equals(PackLooks.UPLOAD)) { dev.tempest.util.CustomSounds.preview(cat.id()); return; }
         try {
             if (key.equals("Vanilla")) {
                 dev.tempest.util.Keys.sound(SoundEvent.of(Identifier.ofVanilla(cat.events()[0])), 1f, 1f);
@@ -684,6 +709,9 @@ public class TempestEditorScreen extends Screen {
                 case "Hat" -> net.minecraft.sound.SoundEvents.BLOCK_NOTE_BLOCK_HAT.value();
                 case "Pop" -> net.minecraft.sound.SoundEvents.ENTITY_ITEM_PICKUP;
                 case "Click" -> net.minecraft.sound.SoundEvents.UI_BUTTON_CLICK.value();
+                case "Bass" -> net.minecraft.sound.SoundEvents.BLOCK_NOTE_BLOCK_BASS.value();
+                case "Snare" -> net.minecraft.sound.SoundEvents.BLOCK_NOTE_BLOCK_SNARE.value();
+                case "Chime" -> net.minecraft.sound.SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME;
                 default -> net.minecraft.sound.SoundEvents.ENTITY_PLAYER_LEVELUP;
             };
             dev.tempest.util.Keys.sound(ev, 1f, 1f);   // plays on your player (only in a world)

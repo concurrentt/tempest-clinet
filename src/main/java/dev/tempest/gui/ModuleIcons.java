@@ -54,6 +54,11 @@ public final class ModuleIcons {
         MODULES.put("mouse_tweaks", Items.HOPPER);
         MODULES.put("auto_trade", Items.EMERALD);
         MODULES.put("mace_effects", Items.MACE);
+        MODULES.put("item_counter", Items.TOTEM_OF_UNDYING);
+        MODULES.put("jump_reset", Items.SLIME_BALL);
+        MODULES.put("enemy_armor", Items.NETHERITE_CHESTPLATE);
+        MODULES.put("fight_recap", Items.WRITABLE_BOOK);
+        MODULES.put("view_model", Items.DIAMOND_SWORD);
         MODULES.put("shulker_preview", Items.SHULKER_BOX);
         MODULES.put("toggle_sprint", Items.LEATHER_BOOTS);
         MODULES.put("death_location", Items.SKELETON_SKULL);

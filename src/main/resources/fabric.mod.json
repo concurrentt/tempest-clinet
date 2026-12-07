@@ -18,6 +18,9 @@
   "entrypoints": {
     "client": [
       "dev.tempest.TempestClient"
+    ],
+    "voicechat": [
+      "dev.tempest.replay.TempestVoicePlugin"
     ]
   },
   "mixins": [

@@ -94,6 +94,7 @@ public class TempestClient implements ClientModInitializer {
             WaypointsModule wp = ModuleManager.get(WaypointsModule.class);
             if (wp != null && wp.isEnabled()) wp.render(ctx);
             dev.tempest.modules.ArmorAlertModule.render(ctx);
+            dev.tempest.modules.EnemyArmorModule.render(ctx, tickCounter.getTickProgress(false));
         });
 
         ItemTooltipCallback.EVENT.register((stack, tooltipContext, tooltipType, lines) -> {

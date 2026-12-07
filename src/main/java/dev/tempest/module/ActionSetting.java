@@ -2,7 +2,8 @@ package dev.tempest.module;
 
 /** A button in the settings page that runs something. */
 public class ActionSetting extends Setting {
-    public final String label;
+    /** The button text (can change, e.g. to show a chosen file). */
+    public String label;
     private final Runnable action;
 
     public ActionSetting(String id, String name, String label, Runnable action) {

@@ -71,6 +71,11 @@ public class ModuleManager {
         register(new MouseTweaksModule());
         register(new AutoTradeModule());
         register(new MaceEffectsModule());
+        register(new ItemCounterModule());
+        register(new JumpResetModule());
+        register(new EnemyArmorModule());
+        register(new FightRecapModule());
+        register(new ViewModelModule());
         register(new ArmorSwapModule());
         register(new SmoothHotbarModule());
         register(new ShulkerPreviewModule());

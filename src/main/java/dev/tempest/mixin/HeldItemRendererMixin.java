@@ -48,6 +48,55 @@ public class HeldItemRendererMixin {
         }
     }
 
+    // ---------------------------------------------------------------- Held Item Editor (view model)
+    @Unique private int tempest$movePushes, tempest$shapePushes;
+
+    private static final String FIRST_PERSON =
+            "renderFirstPersonItem(Lnet/minecraft/client/network/AbstractClientPlayerEntity;FFLnet/minecraft/util/Hand;FLnet/minecraft/item/ItemStack;FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;I)V";
+    private static final String RENDER_ITEM =
+            "renderItem(Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ItemDisplayContext;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;I)V";
+
+    @Unique
+    private static boolean tempest$rightArm(net.minecraft.client.network.AbstractClientPlayerEntity player, net.minecraft.util.Hand hand) {
+        net.minecraft.util.Arm main = player.getMainArm();
+        net.minecraft.util.Arm arm = hand == net.minecraft.util.Hand.MAIN_HAND ? main : main.getOpposite();
+        return arm == net.minecraft.util.Arm.RIGHT;
+    }
+
+    /** Moves the whole first-person hand (position sliders). */
+    @Inject(method = FIRST_PERSON, at = @At("HEAD"), require = 0)
+    private void tempest$viewModelMove(net.minecraft.client.network.AbstractClientPlayerEntity player, float tickDelta, float pitch,
+                                        net.minecraft.util.Hand hand, float swing, ItemStack item, float equip, MatrixStack matrices,
+                                        @Coerce Object queue, int light, CallbackInfo ci) {
+        if (dev.tempest.modules.ViewModelModule.move(matrices, tempest$rightArm(player, hand), hand == net.minecraft.util.Hand.MAIN_HAND)) tempest$movePushes++;
+    }
+
+    @Inject(method = FIRST_PERSON, at = @At("RETURN"), require = 0)
+    private void tempest$viewModelMoveEnd(net.minecraft.client.network.AbstractClientPlayerEntity player, float tickDelta, float pitch,
+                                           net.minecraft.util.Hand hand, float swing, ItemStack item, float equip, MatrixStack matrices,
+                                           @Coerce Object queue, int light, CallbackInfo ci) {
+        if (tempest$movePushes > 0) { matrices.pop(); tempest$movePushes--; }
+    }
+
+    /** Turns and resizes the held item in place (size and angle sliders), first person only. */
+    @Inject(method = RENDER_ITEM, at = @At("HEAD"), require = 0)
+    private void tempest$viewModelShape(LivingEntity entity, ItemStack stack, @Coerce Object displayContext, MatrixStack matrices,
+                                         @Coerce Object queue, int light, CallbackInfo ci) {
+        if (!(displayContext instanceof Enum<?> ctx)) return;
+        String n = ctx.name();
+        boolean right = n.equals("FIRST_PERSON_RIGHT_HAND");
+        if (!right && !n.equals("FIRST_PERSON_LEFT_HAND")) return;
+        if (!(entity instanceof net.minecraft.client.network.AbstractClientPlayerEntity p)) return;
+        boolean mainArmRight = p.getMainArm() == net.minecraft.util.Arm.RIGHT;
+        if (dev.tempest.modules.ViewModelModule.shape(matrices, right, right == mainArmRight)) tempest$shapePushes++;
+    }
+
+    @Inject(method = RENDER_ITEM, at = @At("RETURN"), require = 0)
+    private void tempest$viewModelShapeEnd(LivingEntity entity, ItemStack stack, @Coerce Object displayContext, MatrixStack matrices,
+                                            @Coerce Object queue, int light, CallbackInfo ci) {
+        if (tempest$shapePushes > 0) { matrices.pop(); tempest$shapePushes--; }
+    }
+
     /** Keeps a held totem fully raised so it never plays the equip animation. */
     @Inject(method = "updateHeldItems", at = @At("TAIL"))
     private void tempest$noTotemEquip(CallbackInfo ci) {

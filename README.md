@@ -1,3 +1,29 @@
+## 0.21.30 - Your own sounds, Item Counter, Jump Reset, Enemy Armor, Fight Recap, Held Item Editor, Clips
+- Tempest Editor -> Sounds: every sound card now has "Upload…" - pick your own .ogg file and it replaces that
+  sound (Hit Sounds, Crit Sound, Hurt, Explosions, Totem Pop, Bow Hit). Click it again to swap the file. Crits
+  have their own card now, and there are three new built-in sounds: Bass, Snare and Chime. Your files are kept in
+  config/tempest/sounds. Minecraft only plays .ogg, so convert MP3s / WAVs first.
+- Item Counter (HUD): how many totems, pearls, gapples, crystals, obsidian, XP bottles and more you're carrying
+  (each can be switched on/off; low counts turn red). Vertical or horizontal.
+- Jump Reset Indicator (PvP): each time you get hit on the ground it shows if your jump lined up - Perfect (same
+  tick or the next), Early, Late or Missed - and your Perfect rate. It only shows; it never jumps for you.
+- Enemy Armor (PvP): other players' armor and held item float above their nametag with durability bars and/or
+  percentages - see who's about to break. Range, size and friends on/off.
+- Fight Recap (PvP): when a fight ends (someone dies, they leave, or nobody hits for a while) a card shows the
+  result, how long it took, damage dealt and taken, hits landed, best combo, totems popped on both sides and what
+  you used. Can also post a one-line summary in chat (only you see it).
+- Held Item Editor (Render): change the size, position (left/right, up/down, closer/further) and angle (tilt,
+  turn, roll) of the items in your hands in first person - e.g. a smaller sword or totem. The off hand can copy the
+  main hand (mirrored) or have its own settings. Reset button included. Only you see it.
+- Clips (Utility, our own, on by default): press M and the last 30-60 seconds around you are saved as a clip
+  (it can also clip on its own when you die). With Simple Voice Chat installed, clips record voice chat too -
+  everyone you could hear, plus your own mic (can be turned off) - and play it back when you watch, quieter the
+  further the camera is from whoever is talking. Your clips: N, or main menu -> Clips (kept in
+  .minecraft/tempest-clips); Watch takes you back to the server or world it happened in and plays it there.
+  Watching: free camera (WASD + Space / Shift, right-drag to look, scroll for speed), pause, skip 5 s back /
+  forward, speed 0.25x-4x (voices play at 1x), a timeline you can drag (gold ticks mark totem pops) and a player
+  list - click a name to teleport to them, a green dot shows who's talking. Light: nothing is written until you clip.
+
 ## 0.21.29 - Server preview while you type
 - Direct Connection now shows a live preview of the server you're typing, like a row in the server list: its
   icon, the address, its message of the day (with colours), players online and ping - or "Can't connect to

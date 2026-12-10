@@ -71,6 +71,7 @@ public class TempestClient implements ClientModInitializer {
             ModuleManager.tick(client);
             WorldLoadingHooks.tick(client);
             dev.tempest.util.TempestNet.tick(client);
+            dev.tempest.util.PackModels.tick(client);
         });
 
         // Cosmetics (wings, halo, horns...) on the player model, like the cape.

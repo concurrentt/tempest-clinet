@@ -1,6 +1,16 @@
 package dev.tempest.replay;
 
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.PlayerListEntry;
+import net.minecraft.entity.player.PlayerSkinType;
+import net.minecraft.entity.player.SkinTextures;
+import net.minecraft.util.AssetInfo;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+import net.minecraft.world.chunk.ChunkSection;
+import net.minecraft.world.chunk.WorldChunk;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
@@ -23,7 +33,11 @@ public final class ReplayRecorder {
             EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD};
     private static final ArrayDeque<Clip.Frame> BUFFER = new ArrayDeque<>();
     private static final List<Integer> PENDING_POPS = new ArrayList<>();
+    private static final List<Clip.BlockChange> PENDING_BLOCKS = new ArrayList<>();
     private static Object lastWorld;
+    private static volatile boolean recording;
+    private static double lastRange = 48;
+    private static long lastTickAt;
 
     private ReplayRecorder() { }
 
@@ -32,11 +46,38 @@ public final class ReplayRecorder {
         if (e != null && status == 35) synchronized (PENDING_POPS) { PENDING_POPS.add(e.getId()); }
     }
 
+    /** A block changing in the world you're in (from the World.setBlockState hook). */
+    public static void onBlock(World w, BlockPos pos, BlockState state) {
+        if (!recording || ReplayPlayer.active() || ClipViewer.active()) return;
+        MinecraftClient c = MinecraftClient.getInstance();
+        if (w != c.world || c.player == null || System.currentTimeMillis() - lastTickAt > 1000) return;
+        double r = lastRange + 16;
+        if (c.player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > r * r) return;
+        BlockState old = w.getBlockState(pos);
+        if (old == state) return;
+        synchronized (PENDING_BLOCKS) {
+            PENDING_BLOCKS.add(new Clip.BlockChange(pos.asLong(), Block.getRawIdFromState(old), Block.getRawIdFromState(state)));
+        }
+    }
+
+    public static void stopRecording() { recording = false; }
+
     /** One tick of recording. {@code seconds} = how much to keep, {@code range} in blocks. */
     public static void tick(MinecraftClient c, int seconds, double range) {
-        if (c.world == null || c.player == null) { BUFFER.clear(); lastWorld = null; VoiceClips.drainInto(null); return; }
+        recording = true;
+        lastRange = range;
+        lastTickAt = System.currentTimeMillis();
+        if (c.world == null || c.player == null || ClipViewer.active()) {
+            BUFFER.clear(); lastWorld = null; VoiceClips.drainInto(null);
+            synchronized (PENDING_BLOCKS) { PENDING_BLOCKS.clear(); }
+            return;
+        }
         if (lastWorld != c.world) { BUFFER.clear(); lastWorld = c.world; }    // new world / dimension: start over
-        if (ReplayPlayer.active()) { VoiceClips.drainInto(null); return; }      // don't record the replay itself
+        if (ReplayPlayer.active()) {                                            // don't record the replay itself
+            VoiceClips.drainInto(null);
+            synchronized (PENDING_BLOCKS) { PENDING_BLOCKS.clear(); }
+            return;
+        }
         Clip.Frame f = new Clip.Frame();
         double r2 = range * range;
         for (Entity e : c.world.getEntities()) {
@@ -48,6 +89,7 @@ public final class ReplayRecorder {
         }
         synchronized (PENDING_POPS) { f.pops.addAll(PENDING_POPS); PENDING_POPS.clear(); }
         VoiceClips.drainInto(f);
+        synchronized (PENDING_BLOCKS) { f.blocks.addAll(PENDING_BLOCKS); PENDING_BLOCKS.clear(); }
         BUFFER.addLast(f);
         int max = Math.max(20, seconds * 20);
         while (BUFFER.size() > max) BUFFER.removeFirst();
@@ -96,8 +138,48 @@ public final class ReplayRecorder {
         List<Clip.Frame> all = new ArrayList<>(BUFFER);
         int from = Math.max(0, all.size() - Math.max(20, seconds * 20));
         List<Clip.Frame> frames = new ArrayList<>(all.subList(from, all.size()));
-        return new Clip(frames, where(c), c.world == null ? "" : c.world.getRegistryKey().getValue().toString(),
+        Clip k = new Clip(frames, where(c), c.world == null ? "" : c.world.getRegistryKey().getValue().toString(),
                 System.currentTimeMillis(), c.player == null ? -1 : c.player.getId());
+        if (c.world == null || c.player == null) return k;
+        k.timeOfDay = c.world.getTimeOfDay();
+        // skins, from the tab list
+        var net = c.getNetworkHandler();
+        if (net != null) {
+            for (Clip.Frame f : frames) for (Clip.Snap s : f.snaps) {
+                if (!s.player || k.skins.containsKey(s.uuid)) continue;
+                PlayerListEntry e = net.getPlayerListEntry(s.uuid);
+                if (e == null) continue;
+                SkinTextures st = e.getSkinTextures();
+                String url = st.body() instanceof AssetInfo.SkinAssetInfo sa ? sa.url() : null;
+                k.skins.put(s.uuid, new Clip.Skin(url, st.model() == PlayerSkinType.SLIM));
+            }
+        }
+        // the blocks around you (copied now, turned into a Terrain when it's saved)
+        try { k.capture = capture(c, frames); } catch (Throwable ignored) { }
+        return k;
+    }
+
+    /** Copies the chunk sections around you: wide enough for everyone recorded, from a bit below to a bit above. */
+    private static Clip.Capture capture(MinecraftClient c, List<Clip.Frame> frames) {
+        int r = Math.max(2, Math.min(6, (int) Math.ceil(lastRange / 16.0) + 1));
+        int pcx = c.player.getBlockX() >> 4, pcz = c.player.getBlockZ() >> 4;
+        double minY = c.player.getY(), maxY = c.player.getY();
+        for (Clip.Frame f : frames) for (Clip.Snap s : f.snaps) { minY = Math.min(minY, s.y); maxY = Math.max(maxY, s.y); }
+        int bottom = c.world.getBottomSectionCoord(), top = c.world.getTopSectionCoord() - 1;
+        int sy0 = Math.max(bottom, ((int) Math.floor(minY) - 24) >> 4);
+        int sy1 = Math.min(top, ((int) Math.floor(maxY) + 32) >> 4);
+        if (sy1 < sy0) sy1 = sy0;
+        Clip.Capture cap = new Clip.Capture(pcx - r, sy0, pcz - r, 2 * r + 1, sy1 - sy0 + 1, 2 * r + 1);
+        for (int cx = pcx - r; cx <= pcx + r; cx++) for (int cz = pcz - r; cz <= pcz + r; cz++) {
+            if (!c.world.getChunkManager().isChunkLoaded(cx, cz)) continue;
+            WorldChunk ch = c.world.getChunk(cx, cz);
+            for (int sy = sy0; sy <= sy1; sy++) {
+                ChunkSection sec = ch.getSection(c.world.sectionCoordToIndex(sy));
+                if (sec == null || sec.isEmpty()) continue;
+                cap.add(cx, sy, cz, sec.getBlockStateContainer().copy());
+            }
+        }
+        return cap;
     }
 
     /** The server address, or "sp:" + the world's folder name in singleplayer (so it can be opened again). */

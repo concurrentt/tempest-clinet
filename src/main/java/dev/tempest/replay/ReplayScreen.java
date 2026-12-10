@@ -19,6 +19,8 @@ import java.util.List;
 public class ReplayScreen extends Screen {
     private static final int BAR_H = 30, ROW = 14, LIST_W = 120;
     private boolean lookDrag, seekDrag;
+    private String flash;
+    private long flashAt;
 
     public ReplayScreen() { super(Text.literal("Tempest Clips")); }
 
@@ -34,18 +36,28 @@ public class ReplayScreen extends Screen {
     private int fwdX() { return playX() + 30; }
     private int speedX() { return fwdX() + 38; }
     private int exitX() { return barX() + barW() - 8 - 44; }
+    private int videoX() { return exitX() - 6 - 50; }
+    private int pathX() { return videoX() - 6 - 42; }
     private int timeW() { return Draw.textW(textRenderer, "0:00 / 0:00") + 8; }
     private int tlX() { return speedX() + 40; }
-    private int tlW() { return exitX() - 10 - timeW() - tlX(); }
+    private int tlW() { return pathX() - 10 - timeW() - tlX(); }
+
+    private void flash(String msg) { flash = msg; flashAt = System.currentTimeMillis(); }
 
     @Override
     public void render(DrawContext ctx, int mx, int my, float delta) {
         TextRenderer tr = textRenderer;
         Clip clip = ReplayPlayer.clip();
         if (clip == null) { close(); return; }
-        String hint = "WASD fly  ·  Space / Shift up, down  ·  Right-drag to look  ·  Scroll: fly speed  ·  P pause  ·  ← → skip 5s  ·  Esc exit"
-                + (clip.hasVoice() && ReplayPlayer.speed() != 1f ? "  ·  Voices play at 1x" : "");
+        if (ClipExporter.active() || ClipExporter.finishing()) { renderExport(ctx, tr, mx, my); return; }
+        String hint = ReplayPlayer.pathOn()
+                ? "Camera is on the path  ·  P pause  ·  ← → skip 5s  ·  Path button to fly freely again  ·  Esc exit"
+                : "WASD fly  ·  Right-drag look  ·  Scroll: fly speed  ·  P pause  ·  ← → skip  ·  C camera point  ·  Del remove point  ·  Esc exit";
+        if (clip.hasVoice() && ReplayPlayer.speed() != 1f) hint += "  ·  Voices play at 1x";
         Draw.text(ctx, tr, hint, width / 2 - Draw.textW(tr, hint) / 2, 8, 0xB0FFFFFF, true);
+        if (flash != null && System.currentTimeMillis() - flashAt < 2500) {
+            Draw.text(ctx, tr, flash, width / 2 - Draw.textW(tr, flash) / 2, 22, 0xFFFFD34D, true);
+        }
 
         // ---- bottom bar
         int bx = barX(), by = barY(), bw = barW(), cy = by + BAR_H / 2;
@@ -80,8 +92,27 @@ public class ReplayScreen extends Screen {
             int mxk = tx + Math.round(tw * (i / (float) Math.max(1, clip.length() - 1)));
             ctx.fill(mxk, cy - 6, mxk + 1, cy - 3, 0xFFFFD34D);
         }
+        // camera points, as little diamonds above the line (right-click one to take it out)
+        for (CameraPath.Point pt : ReplayPlayer.path().points) {
+            int px2 = tx + Math.round(tw * (pt.tick() / Math.max(1f, clip.length() - 1)));
+            int col = ReplayPlayer.pathOn() ? 0xFF7DD3FC : 0xFFB9BECC;
+            ctx.fill(px2 - 1, cy - 11, px2 + 2, cy - 8, col);
+            ctx.fill(px2, cy - 12, px2 + 1, cy - 7, col);
+            ctx.fill(px2 - 2, cy - 10, px2 + 3, cy - 9, col);
+        }
         String time = fmt(ReplayPlayer.cursor() / 20f) + " / " + fmt(clip.seconds());
         Draw.text(ctx, tr, time, tx + tw + 8, cy - 4, 0xFFE6E8EE, false);
+        // camera path on / off
+        int pbx = pathX();
+        boolean pOn = ReplayPlayer.pathOn();
+        boolean pHv = Draw.hit(mx, my, pbx, cy - 9, 42, 18);
+        Draw.panel(ctx, pbx, cy - 9, 42, 18, 6, pOn ? (pHv ? 0xFF2E7DB8 : 0xE0245E8A) : (pHv ? 0xE02A2C38 : 0xC01A1B22), 0x30FFFFFF);
+        Draw.text(ctx, tr, "Path", pbx + 21 - Draw.textW(tr, "Path") / 2, cy - 4, ReplayPlayer.path().usable() ? 0xFFFFFFFF : 0x80FFFFFF, false);
+        // make a video
+        int vx = videoX();
+        boolean vHv = Draw.hit(mx, my, vx, cy - 9, 50, 18);
+        Draw.panel(ctx, vx, cy - 9, 50, 18, 6, vHv ? 0xFF3FAE6A : 0xC02E7D4E, 0x40FFFFFF);
+        Draw.text(ctx, tr, "Video", vx + 25 - Draw.textW(tr, "Video") / 2, cy - 4, 0xFFFFFFFF, false);
         // exit
         int ex = exitX();
         boolean eh = Draw.hit(mx, my, ex, cy - 9, 44, 18);
@@ -108,6 +139,20 @@ public class ReplayScreen extends Screen {
         super.render(ctx, mx, my, delta);
     }
 
+    /** While a video is being made: just the progress (the world behind is what's being recorded). */
+    private void renderExport(DrawContext ctx, TextRenderer tr, int mx, int my) {
+        int w = 260, h = 58, x = width / 2 - w / 2, y = height - h - 14;
+        Draw.panel(ctx, x, y, w, h, 10, 0xE0141219, 0x40FFFFFF);
+        float p = ClipExporter.progress();
+        String title = ClipExporter.finishing() && !ClipExporter.active() ? "Finishing the video..." : "Making video  " + Math.round(p * 100) + "%";
+        Draw.text(ctx, tr, Draw.bold(title), x + 12, y + 9, 0xFFFFFFFF, false);
+        Draw.roundRect(ctx, x + 12, y + 25, w - 24, 5, 2, 0xFF2E2848);
+        int fw = Math.round((w - 24) * p);
+        if (fw > 0) Draw.roundRect(ctx, x + 12, y + 25, Math.max(5, fw), 5, 2, Draw.accent() | 0xFF000000);
+        String sub = "Encoder: " + ClipExporter.encoderName() + "   ·   Esc to cancel";
+        Draw.text(ctx, tr, sub, x + 12, y + 38, 0xFFB9BECC, false);
+    }
+
     private void button(DrawContext ctx, TextRenderer tr, int x, int cy, int w, String label, int mx, int my) {
         boolean hv = Draw.hit(mx, my, x, cy - 9, w, 18);
         Draw.panel(ctx, x, cy - 9, w, 18, 6, hv ? 0xE02A2C38 : 0xC01A1B22, 0x30FFFFFF);
@@ -123,14 +168,29 @@ public class ReplayScreen extends Screen {
         double mx = click.x(), my = click.y();
         Clip clip = ReplayPlayer.clip();
         if (clip == null) return true;
+        if (ClipExporter.active() || ClipExporter.finishing()) return true;
         int cy = barY() + BAR_H / 2;
-        if (click.button() == 1) { lookDrag = true; return true; }
+        if (click.button() == 1) {
+            // right-click a camera point's diamond: take it out
+            int tx = tlX(), tw = Math.max(40, tlW());
+            if (Draw.hit(mx, my, tx - 4, cy - 14, tw + 8, 10)) {
+                float tick = (float) ((mx - tx) / tw * Math.max(1, clip.length() - 1));
+                if (ReplayPlayer.removeCameraPointAt(tick, 4f / tw * clip.length() + 2f)) flash("Camera point removed");
+                return true;
+            }
+            lookDrag = true;
+            return true;
+        }
         if (Draw.hit(mx, my, barX(), barY(), barW(), BAR_H)) {
             if (Draw.hit(mx, my, backX(), cy - 9, 28, 18)) ReplayPlayer.skip(-5);
             else if (Draw.hit(mx, my, playX(), cy - 11, 24, 22)) ReplayPlayer.togglePause();
             else if (Draw.hit(mx, my, fwdX(), cy - 9, 28, 18)) ReplayPlayer.skip(5);
             else if (Draw.hit(mx, my, speedX(), cy - 9, 32, 18)) ReplayPlayer.cycleSpeed();
             else if (Draw.hit(mx, my, exitX(), cy - 9, 44, 18)) close();
+            else if (Draw.hit(mx, my, pathX(), cy - 9, 42, 18)) {
+                if (!ReplayPlayer.togglePath()) flash("Add at least 2 camera points first (press C at different moments)");
+            }
+            else if (Draw.hit(mx, my, videoX(), cy - 9, 50, 18)) startVideo();
             else if (Draw.hit(mx, my, tlX() - 4, cy - 8, Math.max(40, tlW()) + 8, 16)) { seekDrag = true; seekTo(mx); }
             return true;
         }
@@ -145,6 +205,12 @@ public class ReplayScreen extends Screen {
         return true;
     }
 
+    private void startVideo() {
+        if (client == null) return;
+        String err = ClipExporter.start(client, dev.tempest.modules.ReplayModModule.videoFps(), dev.tempest.modules.ReplayModModule.videoHeight());
+        if (err != null) flash(err);
+    }
+
     private void seekTo(double mx) {
         Clip clip = ReplayPlayer.clip();
         if (clip == null) return;
@@ -154,6 +220,7 @@ public class ReplayScreen extends Screen {
 
     @Override
     public boolean mouseDragged(Click click, double dx, double dy) {
+        if (ClipExporter.active()) return true;
         if (seekDrag) { seekTo(click.x()); return true; }
         if (lookDrag) { ReplayPlayer.look(dx * 0.35, dy * 0.35); return true; }
         return super.mouseDragged(click, dx, dy);
@@ -174,7 +241,22 @@ public class ReplayScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyInput input) {
+        if (ClipExporter.active() || ClipExporter.finishing()) {
+            if (input.key() == 256 && ClipExporter.active()) { ClipExporter.cancel(); flash("Video cancelled"); }
+            return true;
+        }
         switch (input.key()) {
+            case 67 -> {                                                         // C: camera point
+                if (ReplayPlayer.pathOn()) { flash("Turn Path off to place the camera, then press C"); return true; }
+                ReplayPlayer.addCameraPoint();
+                int n = ReplayPlayer.path().points.size();
+                flash("Camera point " + n + (n < 2 ? " - add one more at another moment, then press Path" : " added"));
+                return true;
+            }
+            case 261, 259 -> {                                                   // Delete / Backspace
+                flash(ReplayPlayer.removeCameraPoint() ? "Camera point removed" : "No camera point near here");
+                return true;
+            }
             case 80, 75 -> { ReplayPlayer.togglePause(); return true; }          // P, K
             case 263 -> { ReplayPlayer.skip(-5); return true; }                  // left arrow
             case 262 -> { ReplayPlayer.skip(5); return true; }                   // right arrow

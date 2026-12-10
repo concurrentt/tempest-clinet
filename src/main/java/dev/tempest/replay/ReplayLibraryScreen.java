@@ -8,9 +8,6 @@ import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.multiplayer.ConnectScreen;
-import net.minecraft.client.network.ServerAddress;
-import net.minecraft.client.network.ServerInfo;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 
@@ -33,9 +30,7 @@ public class ReplayLibraryScreen extends Screen {
     private long statusAt;
     private java.nio.file.Path armedDelete;
 
-    /** A clip waiting for you to finish joining its world. */
-    private static Clip pending;
-    private static int pendingTicks;
+    private java.nio.file.Path armedWatch;
 
     public ReplayLibraryScreen(Screen parent) {
         super(Text.literal("Clips"));
@@ -98,7 +93,7 @@ public class ReplayLibraryScreen extends Screen {
         ctx.disableScissor();
 
         String hint = System.currentTimeMillis() - statusAt < 5000 && !status.isEmpty() ? status
-                : "Clips play back where they were recorded - Watch takes you there.  Esc to go back.";
+                : "Watch opens a clip on its own - no joining anything.  Esc to go back.";
         Draw.centered(ctx, tr, hint, width / 2, height - 22, 0xFFB9BECC);
         super.render(ctx, mx, my, delta);
     }
@@ -134,7 +129,10 @@ public class ReplayLibraryScreen extends Screen {
             int by = ry + 10;
             if (Draw.hit(mx, my, x + w - 26, by, 18, 18)) {
                 if (c.file().equals(armedDelete)) {
-                    try { Files.deleteIfExists(c.file()); } catch (Exception ignored) { }
+                    try {
+                        Files.deleteIfExists(c.file());
+                        Files.deleteIfExists(c.file().resolveSibling(c.file().getFileName() + ".path.json"));   // its camera path
+                    } catch (Exception ignored) { }
                     armedDelete = null;
                     clips = ReplayFile.list();
                     flash("Clip deleted");
@@ -150,39 +148,30 @@ public class ReplayLibraryScreen extends Screen {
         return super.mouseClicked(click, doubled);
     }
 
-    /** Plays it here if you're already in its world; otherwise goes there first. */
+    /**
+     * Opens a clip on its own (its own little world with the blocks it saved - no joining anything). If you're in a
+     * world right now: a clip from right here plays on the spot; anything else asks once, then leaves to watch it.
+     */
     private void watch(ReplayFile.Info info) {
         MinecraftClient c = MinecraftClient.getInstance();
         Clip clip;
         try { clip = ReplayFile.load(info.file()); }
         catch (Exception e) { flash("Couldn't open that clip: " + e.getMessage()); return; }
-        if (c.world != null && c.player != null) {
-            boolean here = clip.where.equals(ReplayRecorder.where(c));
-            if (!here) { flash("That clip is from " + clip.whereLabel() + " - leave this world and press Watch from the main menu"); return; }
-            if (ReplayPlayer.start(c, clip)) c.setScreen(new ReplayScreen());
-            return;
+        if (c.world != null && c.player != null && !ClipViewer.active()) {
+            boolean here = clip.where.equals(ReplayRecorder.where(c))
+                    && clip.dimension.equals(c.world.getRegistryKey().getValue().toString());
+            if (here) {
+                if (ReplayPlayer.start(c, clip)) c.setScreen(new ReplayScreen());
+                return;
+            }
+            if (!info.file().equals(armedWatch)) {
+                armedWatch = info.file();
+                flash("Click Watch again to leave this world and watch it");
+                return;
+            }
         }
-        // not in a world: go to where it was recorded, then play it once you've loaded in
-        pending = clip;
-        pendingTicks = 0;
-        if (clip.where.startsWith("sp:")) {
-            String folder = clip.where.substring(3);
-            c.createIntegratedServerLoader().start(folder, () -> { pending = null; c.setScreen(this); });
-        } else {
-            ServerInfo si = new ServerInfo(clip.where, clip.where, ServerInfo.ServerType.OTHER);
-            ConnectScreen.connect(this, c, ServerAddress.parse(clip.where), si, false, null);
-        }
-    }
-
-    /** From the client tick: starts a clip that was waiting for you to join its world. */
-    public static void tickPending(MinecraftClient c) {
-        if (pending == null) return;
-        if (c.world == null || c.player == null) { pendingTicks = 0; return; }
-        if (c.currentScreen != null && !(c.currentScreen instanceof net.minecraft.client.gui.screen.ChatScreen)) return;
-        if (++pendingTicks < 40) return;                       // let the chunks around you load first
-        Clip clip = pending;
-        pending = null;
-        if (ReplayPlayer.start(c, clip)) c.setScreen(new ReplayScreen());
+        armedWatch = null;
+        ClipViewer.open(c, clip);
     }
 
     @Override

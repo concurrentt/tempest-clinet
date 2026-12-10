@@ -1,6 +1,9 @@
 package dev.tempest.replay;
 
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.option.Perspective;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.world.ClientWorld;
@@ -15,6 +18,7 @@ import net.minecraft.registry.Registries;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import org.lwjgl.glfw.GLFW;
 
@@ -49,10 +53,22 @@ public final class ReplayPlayer {
     // what we change and put back
     private static boolean savedHud;
     private static Perspective savedPerspective;
+    // blocks: which frame's changes the world shows right now, and (when playing in your own world) what to put back
+    private static boolean viewer;
+    private static int blockFrame;
+    private static final Map<Long, BlockState> ORIGINAL = new HashMap<>();
+    private static final int BLOCK_FLAGS = Block.NOTIFY_LISTENERS | Block.FORCE_STATE_AND_SKIP_CALLBACKS_AND_DROPS;
+    // cinematic camera path, and making a video
+    private static CameraPath path = new CameraPath();
+    private static boolean pathOn, exporting;
+    private static int savedSpeedIx = 2;
 
     private ReplayPlayer() { }
 
     public static boolean active() { return clip != null; }
+
+    /** Watching in the clip viewer world (not in your own world). */
+    public static boolean inViewer() { return clip != null && viewer; }
 
     /** Real entities are hidden while a replay plays (only the ghosts and the camera show). */
     public static boolean hides(Entity e) { return clip != null && !MINE.contains(e); }
@@ -62,8 +78,11 @@ public final class ReplayPlayer {
     public static boolean playing() { return playing; }
     public static float speed() { return SPEEDS[speedIx]; }
 
-    /** Starts watching a clip. */
-    public static boolean start(MinecraftClient c, Clip k) {
+    /** Starts watching a clip in the world you're in. */
+    public static boolean start(MinecraftClient c, Clip k) { return start(c, k, false); }
+
+    /** Starts watching a clip; {@code inViewer} = in the clip viewer world (its blocks are already built there). */
+    public static boolean start(MinecraftClient c, Clip k, boolean inViewer) {
         if (clip != null || c.world == null || c.player == null || k == null || k.length() < 2) return false;
         ClientWorld w = c.world;
         cam = EntityType.MARKER.create(w, SpawnReason.LOAD);
@@ -92,6 +111,13 @@ public final class ReplayPlayer {
         cursor = 0;
         lastIndex = -1;
         playing = true;
+        viewer = inViewer;
+        ORIGINAL.clear();
+        // the viewer world is built as the clip starts; your own world is as it ends, so wind it back
+        blockFrame = inViewer ? -1 : k.length() - 1;
+        path = CameraPath.load(k);
+        pathOn = path.usable();
+        exporting = false;
         if (k.hasVoice()) VoiceClips.open();
         apply(c, true);
         return true;
@@ -100,10 +126,12 @@ public final class ReplayPlayer {
     /** Stops and puts everything back. */
     public static void stop(MinecraftClient c) {
         if (clip == null) return;
+        if (ClipExporter.active()) ClipExporter.cancel();
         if (c.world != null) {
             for (Entity g : GHOSTS.values()) c.world.removeEntity(g.getId(), Entity.RemovalReason.DISCARDED);
             if (cam != null) c.world.removeEntity(cam.getId(), Entity.RemovalReason.DISCARDED);
         }
+        restoreBlocks(c);
         GHOSTS.clear();
         MINE.clear();
         cam = null;
@@ -161,7 +189,82 @@ public final class ReplayPlayer {
         return 0.5;                              // talking from somewhere we didn't record
     }
 
+    // ---------------------------------------------------------------- camera path
+    public static CameraPath path() { return path; }
+    public static boolean pathOn() { return pathOn; }
+
+    /** Path on / off (needs two points). */
+    public static boolean togglePath() {
+        if (!path.usable()) { pathOn = false; return false; }
+        pathOn = !pathOn;
+        return true;
+    }
+
+    /** Puts a camera point here, now (where the free camera is). */
+    public static void addCameraPoint() {
+        if (clip == null) return;
+        path.add(cursor, cx, cy, cz, yaw, pitch);
+        path.save(clip);
+    }
+
+    /** Takes out the camera point nearest to now. */
+    public static boolean removeCameraPoint() {
+        if (clip == null) return false;
+        boolean r = path.removeNear(cursor, 15f);
+        if (r) { path.save(clip); if (!path.usable()) pathOn = false; }
+        return r;
+    }
+
+    public static boolean removeCameraPointAt(float tick, float range) {
+        if (clip == null) return false;
+        boolean r = path.removeNear(tick, range);
+        if (r) { path.save(clip); if (!path.usable()) pathOn = false; }
+        return r;
+    }
+
+    /** Clears every camera point. */
+    public static void clearPath() {
+        if (clip == null) return;
+        path.points.clear();
+        pathOn = false;
+        path.save(clip);
+    }
+
+    /**
+     * Every frame, before the camera is set up: with Path on the camera is placed exactly on the curve for the
+     * moment being drawn (between ticks too), so it glides instead of stepping 20 times a second.
+     */
+    public static void onRender(RenderTickCounter counter) {
+        if (clip == null || cam == null || !pathOn || !path.usable()) return;
+        float p = ClipExporter.active() ? ClipExporter.tickProgress() : counter.getTickProgress(true);
+        float t = playing ? cursor - speed() * (1f - p) : cursor;
+        double[] s = path.sample(MathHelper.clamp(t, 0, clip.length() - 1));
+        if (s == null) return;
+        cx = s[0]; cy = s[1]; cz = s[2];
+        yaw = (float) s[3]; pitch = (float) s[4];
+        placeCamera(true);
+    }
+
+    // ---------------------------------------------------------------- making a video (ClipExporter)
+    /** Plays from the start at 1x, no voices, for the video. */
+    static void beginExport() {
+        exporting = true;
+        savedSpeedIx = speedIx;
+        speedIx = 2;
+        seek(0);
+        playing = true;
+    }
+
+    static void endExport() {
+        exporting = false;
+        speedIx = savedSpeedIx;
+        playing = false;
+    }
+
+    public static boolean exporting() { return exporting; }
+
     public static void look(double dYaw, double dPitch) {
+        if (pathOn || exporting) return;
         yaw += (float) dYaw;
         pitch = MathHelper.clamp(pitch + (float) dPitch, -90f, 90f);
         if (cam != null) {
@@ -199,7 +302,7 @@ public final class ReplayPlayer {
         if (clip == null) return;
         if (c.world == null || c.player == null || cam == null || cam.getEntityWorld() != c.world) {
             // left the world (or changed dimension) mid-replay: just drop everything
-            clip = null; GHOSTS.clear(); MINE.clear(); cam = null;
+            clip = null; GHOSTS.clear(); MINE.clear(); cam = null; ORIGINAL.clear();
             VoiceClips.close();
             c.options.hudHidden = savedHud;
             if (savedPerspective != null) c.options.setPerspective(savedPerspective);
@@ -211,7 +314,7 @@ public final class ReplayPlayer {
             if (cursor >= clip.length() - 1) { cursor = clip.length() - 1; playing = false; }
         }
         apply(c, false);
-        fly(c);
+        if (!pathOn && !exporting) fly(c);
     }
 
     private static void fly(MinecraftClient c) {
@@ -250,9 +353,41 @@ public final class ReplayPlayer {
         return null;
     }
 
+    // ---------------------------------------------------------------- blocks
+    /** Makes the world's blocks match frame {@code target} (applying or undoing the changes in between). */
+    private static void syncBlocks(MinecraftClient c, int target) {
+        if (target == blockFrame || c.world == null) return;
+        if (target > blockFrame) {
+            for (int k = blockFrame + 1; k <= target; k++)
+                for (Clip.BlockChange b : clip.frames.get(k).blocks) put(c, b.pos(), b.to());
+        } else {
+            for (int k = blockFrame; k > target; k--) {
+                List<Clip.BlockChange> bc = clip.frames.get(k).blocks;
+                for (int n = bc.size() - 1; n >= 0; n--) put(c, bc.get(n).pos(), bc.get(n).from());
+            }
+        }
+        blockFrame = target;
+    }
+
+    private static void put(MinecraftClient c, long pos, int rawId) {
+        BlockPos p = BlockPos.fromLong(pos);
+        BlockState want = Block.getStateFromRawId(rawId);
+        BlockState now = c.world.getBlockState(p);
+        if (now == want) return;
+        if (!viewer) ORIGINAL.putIfAbsent(pos, now);
+        c.world.setBlockState(p, want, BLOCK_FLAGS);
+    }
+
+    /** Puts your own world's blocks back the way they were before the clip played. */
+    private static void restoreBlocks(MinecraftClient c) {
+        if (c.world != null) for (var e : ORIGINAL.entrySet()) c.world.setBlockState(BlockPos.fromLong(e.getKey()), e.getValue(), BLOCK_FLAGS);
+        ORIGINAL.clear();
+    }
+
     private static void apply(MinecraftClient c, boolean jump) {
         ClientWorld w = c.world;
         int i = (int) cursor;
+        syncBlocks(c, i);
         float t = cursor - i;
         Clip.Frame a = clip.frames.get(i), b = clip.frames.get(Math.min(i + 1, clip.length() - 1));
         Map<Integer, Clip.Snap> next = new HashMap<>();
@@ -281,7 +416,7 @@ public final class ReplayPlayer {
         });
         // totem pops (and voices, at 1x) in the frames we just passed (not when skipping)
         if (!jump && i > lastIndex) {
-            boolean voices = playing && speed() == 1f;
+            boolean voices = playing && speed() == 1f && !exporting;
             float master = c.options.getSoundVolume(SoundCategory.MASTER);
             for (int k = Math.max(0, lastIndex + 1); k <= i; k++) {
                 Clip.Frame fk = clip.frames.get(k);
@@ -299,7 +434,7 @@ public final class ReplayPlayer {
 
     private static Entity create(ClientWorld w, Clip.Snap s) {
         Entity g;
-        if (s.player) g = new GhostPlayer(w, s.uuid, s.name);
+        if (s.player) g = new GhostPlayer(w, s.uuid, s.name, clip.skins.get(s.uuid));
         else {
             EntityType<?> type = Registries.ENTITY_TYPE.get(Identifier.tryParse(s.type));
             g = type == null ? null : type.create(w, SpawnReason.LOAD);

@@ -1,0 +1,155 @@
+package dev.tempest.render;
+
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import dev.tempest.modules.CustomSkyModule;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.render.BufferBuilder;
+import net.minecraft.client.render.BuiltBuffer;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.RenderSetup;
+import net.minecraft.client.render.Tessellator;
+import net.minecraft.client.render.VertexFormats;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.MathHelper;
+
+/**
+ * Custom Sky, drawn by a shader (assets/tempest/shaders/core/shader_sky.*): a box around the camera inside the
+ * game's own sky pass, and the GPU paints every pixel of it from the direction you're looking - stars, the
+ * Milky Way, nebulae, auroras, a black hole, sun, moon and clouds, all worked out per pixel, animated, sharp at any
+ * resolution. The settings ride along on the box's corners (UV and colour), so no extra uniforms are needed.
+ * Blocks drawn later cover it, exactly like the vanilla sky.
+ */
+public final class ShaderSky {
+    /** Scene names, in the shader's order. */
+    public static final String[] NAMES = {"Dynamic", "Clear Day", "Golden Sunset", "Deep Space", "Northern Lights",
+            "Galaxy", "Nebula", "Black Hole", "Blood Moon", "Synthwave"};
+    /** Horizon colour of each scene (the fog is pulled towards it); Dynamic / Clear Day follow the time of day. */
+    private static final int[] HORIZON = {0x9EC7F5, 0x9EC7F5, 0xF28C52, 0x080912, 0x08141A, 0x0D0814, 0x1F0D24, 0x0A060D,
+            0x520A08, 0xFF5973};
+    /** Top-of-sky colour (the vanilla sky dome underneath is tinted to it). */
+    private static final int[] TOP = {0x2154C7, 0x2154C7, 0x3A4FA8, 0x010104, 0x020308, 0x020104, 0x020105, 0x010102,
+            0x060001, 0x140533};
+
+    private static final float S = 60f;
+    private static final long T0 = System.nanoTime();
+    private static RenderPipeline pipeline;
+    private static RenderLayer layer;
+    private static boolean failed, checked;
+
+    private ShaderSky() { }
+
+    public static int index(String name) {
+        for (int i = 0; i < NAMES.length; i++) if (NAMES[i].equals(name)) return i;
+        return 0;
+    }
+
+    /** False if the shader couldn't be built on this PC (then the old picture sky is used instead). */
+    public static boolean works() { return !failed; }
+
+    private static boolean setUp() {
+        if (failed) return false;
+        if (layer != null) return true;
+        try {
+            pipeline = RenderPipelines.register(RenderPipeline.builder(RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET)
+                    .withLocation(Identifier.of("tempest", "pipeline/shader_sky"))
+                    .withVertexShader(Identifier.of("tempest", "core/shader_sky"))
+                    .withFragmentShader(Identifier.of("tempest", "core/shader_sky"))
+                    .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, VertexFormat.DrawMode.QUADS)
+                    .withBlend(BlendFunction.TRANSLUCENT)
+                    .withDepthWrite(false)
+                    .withCull(false)
+                    .build());
+            layer = RenderLayer.of("tempest_shader_sky", RenderSetup.builder(pipeline).build());
+            return true;
+        } catch (Throwable t) {
+            fail(t);
+            return false;
+        }
+    }
+
+    private static void fail(Throwable t) {
+        failed = true;
+        System.err.println("[Tempest] Shader sky turned off (using the picture sky instead): " + t);
+    }
+
+    /** The sun's angle (0..1 of a day, 0 = noon) the same way the game works it out. */
+    public static float sunAngle(MinecraftClient mc, float tickDelta) {
+        double d = MathHelper.fractionalPart((mc.world.getTimeOfDay() + tickDelta) / 24000.0 - 0.25);
+        double e = 0.5 - Math.cos(d * Math.PI) / 2.0;
+        return (float) ((d * 2.0 + e) / 3.0);
+    }
+
+    /** How much it's day (0 night .. 1 day), matching the shader. */
+    private static float dayAmount(float angle) {
+        float sunY = (float) Math.cos(angle * Math.PI * 2) / 1.0072f;
+        float x = MathHelper.clamp((sunY + 0.16f) / 0.30f, 0f, 1f);
+        return x * x * (3f - 2f * x);
+    }
+
+    private static int lerpRgb(int a, int b, float t) {
+        int r = Math.round(((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t);
+        int g = Math.round(((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t);
+        int bl = Math.round((a & 255) + ((b & 255) - (a & 255)) * t);
+        return (r << 16) | (g << 8) | bl;
+    }
+
+    public static int horizon(int scene, MinecraftClient mc) {
+        scene = MathHelper.clamp(scene, 0, NAMES.length - 1);
+        if (scene <= 1 && mc.world != null) return lerpRgb(0x090D1C, HORIZON[scene], dayAmount(sunAngle(mc, 0f)));
+        return HORIZON[scene];
+    }
+
+    public static int top(int scene, MinecraftClient mc) {
+        scene = MathHelper.clamp(scene, 0, NAMES.length - 1);
+        if (scene <= 1 && mc.world != null) return lerpRgb(0x020309, TOP[scene], dayAmount(sunAngle(mc, 0f)));
+        return TOP[scene];
+    }
+
+    /** Draws the sky. Returns false if it couldn't (the caller then draws the picture sky). */
+    public static boolean render(CustomSkyModule m, MinecraftClient mc, float alpha) {
+        if (!setUp()) return false;
+        try {
+            if (!checked) {
+                checked = true;
+                if (!RenderSystem.getDevice().precompilePipeline(pipeline).isValid()) {
+                    fail(new IllegalStateException("shader didn't compile"));
+                    return false;
+                }
+            }
+            float tickDelta = mc.getRenderTickCounter().getTickProgress(false);
+            float time = (float) (((System.nanoTime() - T0) / 1e9) * m.speed.get() % 3600.0);
+            int scene = m.sceneIndex();
+            int stars = MathHelper.clamp((int) Math.round(m.stars.get() * 4), 0, 7);
+            int code = scene | (m.meteors.get() ? 64 : 0) | (stars << 7);
+            float angle = MathHelper.clamp(sunAngle(mc, tickDelta), 0f, 0.9999f);
+            float v = code + angle;
+            int r = MathHelper.clamp(Math.round(m.rotation.getFloat() / 360f * 255f), 0, 255);
+            int g = MathHelper.clamp(Math.round(m.brightness.getFloat() / 2f * 255f), 0, 255);
+            int b = MathHelper.clamp(Math.round(m.clouds.getFloat() * 255f), 0, 255);
+            int a = MathHelper.clamp(Math.round(alpha * 255f), 0, 255);
+            int argb = (a << 24) | (r << 16) | (g << 8) | b;
+
+            BufferBuilder buf = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+            float[][] faces = {
+                    {-S, -S, -S, S, -S, -S, S, -S, S, -S, -S, S},   // bottom
+                    {-S, S, -S, -S, S, S, S, S, S, S, S, -S},       // top
+                    {-S, -S, -S, -S, S, -S, S, S, -S, S, -S, -S},   // north
+                    {-S, -S, S, S, -S, S, S, S, S, -S, S, S},       // south
+                    {-S, -S, -S, -S, -S, S, -S, S, S, -S, S, -S},   // west
+                    {S, -S, -S, S, S, -S, S, S, S, S, -S, S}};      // east
+            for (float[] f : faces) {
+                for (int i = 0; i < 4; i++) buf.vertex(f[i * 3], f[i * 3 + 1], f[i * 3 + 2]).texture(time, v).color(argb);
+            }
+            BuiltBuffer built = buf.endNullable();
+            if (built != null) layer.draw(built);
+            return true;
+        } catch (Throwable t) {
+            fail(t);
+            return false;
+        }
+    }
+}

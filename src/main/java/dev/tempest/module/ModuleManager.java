@@ -71,6 +71,7 @@ public class ModuleManager {
         register(new MouseTweaksModule());
         register(new AutoTradeModule());
         register(new MaceEffectsModule());
+        register(new HitParticlesModule());
         register(new ItemCounterModule());
         register(new JumpResetModule());
         register(new EnemyArmorModule());

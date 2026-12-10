@@ -59,6 +59,7 @@ public final class ParticleFilterModule extends Module {
 
     /** Called before a ParticleEffect is converted into a concrete particle. */
     public static boolean hides(ParticleEffect effect) {
+        if (HitParticlesModule.hidesVanilla(effect)) return true;
         ParticleFilterModule module = ModuleManager.get(ParticleFilterModule.class);
         if (module == null || !module.isEnabled() || effect == null) return false;
         ParticleType<?> type = effect.getType();

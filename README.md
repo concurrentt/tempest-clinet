@@ -1,3 +1,29 @@
+## 0.21.31
+
+- Clips - Export to MP4: the Video button in the clip player turns the clip into an MP4 (tempest-clips/videos).
+  The game's clock is taken over while it records, so every frame is exactly 1/30 or 1/60 s later - perfectly
+  smooth whatever your FPS - and only the world is recorded (no HUD, no controls). Uses ffmpeg if you have it (on
+  PATH or tempest-clips/ffmpeg.exe - fast, best quality), otherwise a built-in encoder (JCodec, BSD, shipped in the
+  jar - no download, slower). Video FPS (30 / 60) and size (720p / 1080p / 1440p) are in the Clips settings.
+  Esc cancels. Voice chat isn't in the video yet.
+- Clips - Cinematic camera paths: press C to put a camera point where the camera is, at that moment of the clip;
+  add a few at different moments, then press Path and the camera glides smoothly through them as the clip plays
+  (eased curve, placed exactly every frame). Points show as diamonds on the timeline - right-click one or press
+  Delete to take it out. Saved next to the clip, and used by Export to MP4.
+- Custom Sky is now drawn by a shader (GPU, per pixel - no more pictures): sharp at any resolution and animated.
+  Scenes: Dynamic (a real sky that follows the time of day - blue sky with moving clouds, golden sunsets, then a
+  starry night with the Milky Way and the moon), Clear Day, Golden Sunset, Deep Space, Northern Lights (moving
+  curtains), Galaxy (a spiral galaxy), Nebula, Black Hole (bends the stars behind it, spinning disk), Blood Moon
+  and Synthwave. New settings: Stars, Clouds, Animation Speed. Shooting stars, Turn Scene, Night Only and the fog
+  matching the sky still work. If a PC can't build the shader, the old picture sky is used automatically.
+- Hit Particles (new, Visuals): pick what bursts out when you hit someone - coloured dust (any colour or rainbow,
+  any size), crits, magic crits, hearts, flames, soul flames, totem sparkles, end rod, snowflakes, sparks, notes,
+  cherry petals, smoke or lava - with amount and spread, players only, and an option to hide the normal hit
+  particles.
+- Block Outline editor: on top of colour / thickness / fill - rainbow outline and fill (with speed), turn the
+  outline off (fill only), fill just the side you're looking at, pulsing fill, and a quick fade-in when you look at
+  a new block.
+
 ## 0.21.30 - Your own sounds, Item Counter, Jump Reset, Enemy Armor, Fight Recap, Held Item Editor, Clips
 - Tempest Editor -> Sounds: every sound card now has "Upload…" - pick your own .ogg file and it replaces that
   sound (Hit Sounds, Crit Sound, Hurt, Explosions, Totem Pop, Bow Hit). Click it again to swap the file. Crits
@@ -16,13 +42,20 @@
   turn, roll) of the items in your hands in first person - e.g. a smaller sword or totem. The off hand can copy the
   main hand (mirrored) or have its own settings. Reset button included. Only you see it.
 - Clips (Utility, our own, on by default): press M and the last 30-60 seconds around you are saved as a clip
-  (it can also clip on its own when you die). With Simple Voice Chat installed, clips record voice chat too -
-  everyone you could hear, plus your own mic (can be turned off) - and play it back when you watch, quieter the
-  further the camera is from whoever is talking. Your clips: N, or main menu -> Clips (kept in
-  .minecraft/tempest-clips); Watch takes you back to the server or world it happened in and plays it there.
-  Watching: free camera (WASD + Space / Shift, right-drag to look, scroll for speed), pause, skip 5 s back /
-  forward, speed 0.25x-4x (voices play at 1x), a timeline you can drag (gold ticks mark totem pops) and a player
-  list - click a name to teleport to them, a green dot shows who's talking. Light: nothing is written until you clip.
+  (it can also clip on its own when you die). A clip saves the blocks around you too (and every block placed,
+  broken or blown up during it), so it opens on its own like ReplayMod - Watch builds it in a private empty world
+  for a moment (deleted afterwards) and plays it there, from the main menu or from in-game. No joining the server.
+  With Simple Voice Chat installed, clips also record voice chat - everyone you could hear, plus your own mic (can
+  be turned off) - quieter the further the camera is from whoever is talking. Players keep their skins. Your
+  clips: N, or main menu -> Clips (kept in .minecraft/tempest-clips). Watching: free camera (WASD + Space / Shift,
+  right-drag to look, scroll for speed), pause, skip 5 s back / forward, speed 0.25x-4x (voices play at 1x), a
+  timeline you can drag (gold ticks mark totem pops) and a player list - click a name to teleport to them, a green
+  dot shows who's talking. Light: nothing is written until you clip.
+
+- Tempest Editor: a look taken from one of your packs now brings that pack's item model along too (e.g. its own
+  3D end crystal), so crystals look like they do in the pack instead of a scrambled texture on the normal model.
+  Entity textures made for OptiFine custom models are skipped (they'd look scrambled) unless a CEM mod is installed.
+  Looks you already applied get fixed automatically the next time the game starts.
 
 ## 0.21.29 - Server preview while you type
 - Direct Connection now shows a live preview of the server you're typing, like a row in the server list: its

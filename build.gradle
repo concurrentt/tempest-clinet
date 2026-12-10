@@ -30,6 +30,10 @@ dependencies {
 
     // Simple Voice Chat API: Clips record voice chat when SVC is installed. Compile-only - SVC brings it at runtime.
     compileOnly "de.maxhenkel.voicechat:voicechat-api:2.5.27"
+
+    // JCodec 0.2.5 (BSD-2): the built-in MP4 encoder for clip videos when ffmpeg isn't installed. Shipped in the jar.
+    implementation "org.jcodec:jcodec:0.2.5"
+    include "org.jcodec:jcodec:0.2.5"
 }
 
 processResources {

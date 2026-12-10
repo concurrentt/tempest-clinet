@@ -506,7 +506,7 @@ public final class PackLooks {
         boolean soundsChanged = false;
         for (Category cat : CATEGORIES) {
             Look want = pending.getOrDefault(cat.id, Look.VANILLA);
-            if (same(want, appliedLook(cat.id)) && !(cat.isSound() && soundsDirty)) continue;
+            if (same(want, appliedLook(cat.id)) && !(cat.isSound() && soundsDirty) && !PackModels.needsSync(cat, want)) continue;
             if (cat.isSound()) {
                 if (want.look().equals("Vanilla")) applied().remove(cat.id); else applied().put(cat.id, want);
                 soundsChanged = true;
@@ -517,6 +517,7 @@ public final class PackLooks {
                 String path = id.getPath();
                 try {
                     CustomPack.remove(id);           // so "base" reads your other packs / vanilla, not our old version
+                    if (PackModels.skipTexture(want, id)) { cleared++; continue; }   // made for an OptiFine model
                     Img img = render(cat, id, want);
                     if (img != null) { CustomPack.save(id, img.px, img.w, img.h); written++; }
                     else cleared++;
@@ -524,6 +525,8 @@ public final class PackLooks {
                     return "Couldn't write " + path + ": " + e.getMessage();
                 }
             }
+            try { PackModels.sync(cat, want); }  // a pack's own 3D item model comes along with its textures
+            catch (Exception e) { return "Couldn't copy the model for " + cat.name() + ": " + e.getMessage(); }
             if (!want.changed()) applied().remove(cat.id); else applied().put(cat.id, want);
         }
         if (soundsChanged) {
@@ -545,6 +548,7 @@ public final class PackLooks {
         }
         applied().clear();
         saveApplied();
+        PackModels.forget();
         CustomPack.apply();
     }
 

@@ -27,6 +27,7 @@ public class ClientPlayerInteractionManagerMixin {
         dev.tempest.util.CombatTracker.onHit(net.minecraft.client.MinecraftClient.getInstance(), target);
         dev.tempest.modules.MaceEffectsModule.onAttack(player, target);
         dev.tempest.modules.FightRecapModule.onAttack(player, target);
+        dev.tempest.modules.HitParticlesModule.onAttack(player, target);
     }
 
     @Inject(method = "interactBlock", at = @At("HEAD"), require = 0)

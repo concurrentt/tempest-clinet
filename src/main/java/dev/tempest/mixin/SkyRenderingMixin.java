@@ -1,7 +1,6 @@
 package dev.tempest.mixin;
 
 import dev.tempest.modules.CustomSkyModule;
-import dev.tempest.render.SkyRenderer;
 import net.minecraft.client.render.SkyRendering;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -10,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Custom Sky: recolours the Overworld sky dome, draws the Tempest sky right after it (so terrain drawn later
+ * Custom Sky: recolours the Overworld sky dome, draws the Tempest shader sky right after it (so terrain drawn later
  * covers it), and removes the sun, moon, vanilla stars and sunset glow when asked.
  */
 @Mixin(SkyRendering.class)
@@ -22,7 +21,7 @@ public class SkyRenderingMixin {
 
     @Inject(method = "renderTopSky", at = @At("TAIL"), require = 0)
     private void tempest$drawSky(CallbackInfo ci) {
-        SkyRenderer.render();
+        CustomSkyModule.draw();
     }
 
     @Inject(method = "renderCelestialBodies", at = @At("HEAD"), cancellable = true, require = 0)

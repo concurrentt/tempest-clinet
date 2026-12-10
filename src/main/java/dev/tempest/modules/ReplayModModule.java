@@ -5,8 +5,11 @@ import dev.tempest.gui.TempestToast;
 import dev.tempest.module.ActionSetting;
 import dev.tempest.module.BoolSetting;
 import dev.tempest.module.Category;
+import dev.tempest.module.ModeSetting;
 import dev.tempest.module.Module;
+import dev.tempest.module.ModuleManager;
 import dev.tempest.module.NumberSetting;
+import dev.tempest.replay.ClipViewer;
 import dev.tempest.replay.ReplayFile;
 import dev.tempest.replay.ReplayLibraryScreen;
 import dev.tempest.replay.ReplayPlayer;
@@ -19,9 +22,9 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * Clips: while it's on it quietly keeps the last 30-60 seconds around you in memory (players, crystals, swings,
- * hits, gear, totem pops - and voice chat if Simple Voice Chat is installed). Press M and that's saved as a clip
- * (it can also clip on its own when you die). Your clips: N, or main menu -> Clips. Watch takes you back to the
- * server or world it happened in and plays it there: free camera, pause, skip, speed, teleport to players, voices.
+ * hits, gear, totem pops, blocks placed and broken - and voice chat if Simple Voice Chat is installed). Press M and
+ * that's saved as a clip together with the blocks around you, so it can be watched on its own later like ReplayMod
+ * (no joining the server). Your clips: N, or main menu -> Clips. Free camera, pause, skip, speed, teleport, voices.
  */
 public class ReplayModModule extends Module {
     private final NumberSetting seconds = add(new NumberSetting("seconds", "Clip Length (seconds)", 30, 30, 60, 5));
@@ -29,6 +32,8 @@ public class ReplayModModule extends Module {
     private final BoolSetting voices = add(new BoolSetting("voices", "Record Voice Chat", true));
     private final BoolSetting myVoice = add(new BoolSetting("my_voice", "Include My Voice", true));
     private final BoolSetting clipOnDeath = add(new BoolSetting("save_on_death", "Clip When You Die", true));
+    private final ModeSetting videoFps = add(new ModeSetting("video_fps", "Video FPS", "60", "30", "60"));
+    private final ModeSetting videoSize = add(new ModeSetting("video_size", "Video Size", "1080p", "720p", "1080p", "1440p"));
     private final KeyBinding clipKey = bindKey("clip", "Clip It", GLFW.GLFW_KEY_M);
     private final KeyBinding openKey = bindKey("open_clips", "Open Clips", GLFW.GLFW_KEY_N);
     private boolean wasDead;
@@ -36,33 +41,46 @@ public class ReplayModModule extends Module {
     public ReplayModModule() {
         super("replay_mod", "Clips", "Press a key to clip the last 30-60 seconds - voice chat included - and watch it back.", Category.UTILITY, true);
         keyHint = "M clips the last seconds (with Simple Voice Chat voices). N or main menu -> Clips to watch them. "
-                + "Watching: WASD + Space/Shift fly, right-drag to look, P pause, arrows skip, click a name to teleport.";
+                + "Watching: WASD + Space/Shift fly, right-drag to look, P pause, arrows skip, click a name to teleport. "
+                + "C puts a camera point, Path glides the camera through them, Video saves it as an MP4 (tempest-clips/videos).";
         add(new ActionSetting("save", "Clip Now", "Clip", () -> clip(MinecraftClient.getInstance(), "Clipped!")));
         add(new ActionSetting("library", "My Clips", "Open", () -> open(MinecraftClient.getInstance())));
+    }
+
+    /** Video export settings (the clip player's Video button). */
+    public static int videoFps() {
+        ReplayModModule m = ModuleManager.get(ReplayModModule.class);
+        return m == null ? 60 : Integer.parseInt(m.videoFps.get());
+    }
+
+    public static int videoHeight() {
+        ReplayModModule m = ModuleManager.get(ReplayModModule.class);
+        return m == null ? 1080 : Integer.parseInt(m.videoSize.get().replace("p", ""));
     }
 
     @Override
     public void onTick(MinecraftClient client) {
         VoiceClips.recordVoices = voices.get();
         VoiceClips.recordMine = voices.get() && myVoice.get();
-        ReplayLibraryScreen.tickPending(client);
+        ClipViewer.tick(client);
         ReplayPlayer.tick(client);
         ReplayRecorder.tick(client, (int) Math.round(seconds.get()), range.get());
         while (clipKey.wasPressed()) {
-            if (!ReplayPlayer.active()) clip(client, "Clipped!");
+            if (!ReplayPlayer.active() && !ClipViewer.active()) clip(client, "Clipped!");
         }
         while (openKey.wasPressed()) {
-            if (client.currentScreen == null && !ReplayPlayer.active()) open(client);
+            if (client.currentScreen == null && !ReplayPlayer.active() && !ClipViewer.active()) open(client);
         }
         // clip on death: the moment you die, keep what led up to it
         boolean dead = client.player != null && (client.player.isDead() || client.player.getHealth() <= 0);
-        if (dead && !wasDead && clipOnDeath.get() && !ReplayPlayer.active()) clip(client, "Death clipped");
+        if (dead && !wasDead && clipOnDeath.get() && !ReplayPlayer.active() && !ClipViewer.active()) clip(client, "Death clipped");
         wasDead = dead;
     }
 
     @Override
     public void onDisable() {
         VoiceClips.recordVoices = false;
+        ReplayRecorder.stopRecording();
         MinecraftClient c = MinecraftClient.getInstance();
         if (ReplayPlayer.active()) {
             ReplayPlayer.stop(c);

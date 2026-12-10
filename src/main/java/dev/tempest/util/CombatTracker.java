@@ -38,6 +38,10 @@ public final class CombatTracker {
     private static int lastTargetHurt;
     private static int lastSelfHurt;
 
+    /** The last living thing you hit (or null), and when (ms). */
+    public static LivingEntity target() { return target; }
+    public static long targetTime() { return targetTime; }
+
     /** A physical left click (from InputHooks). */
     public static void onLeftClick() { synchronized (LEFT) { LEFT.addLast(System.currentTimeMillis()); } }
 

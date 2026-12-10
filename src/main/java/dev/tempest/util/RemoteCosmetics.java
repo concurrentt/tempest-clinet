@@ -58,7 +58,7 @@ public final class RemoteCosmetics {
         if ("None".equals(cape)) cape = null;
         boolean anything = cape != null || (wings != null && !wings.equals("None")) || (head != null && !head.equals("None"));
         if (!anything) return null;
-        return new Look(cape == null ? null : cape.toLowerCase(Locale.ROOT), wings == null ? "None" : wings,
+        return new Look(cape == null ? null : cape.toLowerCase(Locale.ROOT).replace(' ', '_'), wings == null ? "None" : wings,
                 head == null ? "None" : head, halo == null ? "Gold" : halo, ws, 1f);
     }
 

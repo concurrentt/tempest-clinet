@@ -14,5 +14,6 @@ public abstract class ClientWorldCrystalMixin {
     @Inject(method = "addEntity", at = @At("TAIL"), require = 0)
     private void tempest$added(Entity entity, CallbackInfo ci) {
         ClientSideCrystalsModule.onEntityAdded(entity);
+        dev.tempest.modules.WeatherFxModule.onEntity(entity);
     }
 }

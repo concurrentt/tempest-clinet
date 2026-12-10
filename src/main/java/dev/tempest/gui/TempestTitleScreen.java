@@ -91,6 +91,13 @@ public class TempestTitleScreen extends Screen {
     /** Picture that fills the screen (cover fit), drifting very slowly so the menu feels alive. */
     public static void drawBackdrop(DrawContext ctx, int width, int height, float time) {
         String choice = dev.tempest.modules.ClientSettingsModule.menuBackground();
+        if (choice.equals("Live Sky")) {                              // the Custom Sky scene, live (shader)
+            if (dev.tempest.render.MenuSky.draw(ctx, width, height)) {
+                ctx.fillGradient(0, height - 90, width, height, 0x00000000, 0x9006050C);
+                return;
+            }
+            choice = "Nebula";
+        }
         if (choice.equals("Animated")) { Draw.ambient(ctx, width, height, time); return; }
         if (choice.equals("Plain")) {
             ctx.fillGradient(0, 0, width, height, Draw.lerpColor(0xFF0B0D13, Draw.accent(), 0.10f), 0xFF07080C);

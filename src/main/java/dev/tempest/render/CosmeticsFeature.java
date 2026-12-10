@@ -38,6 +38,8 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, B
     private static final Identifier BUNNY = tex("bunny_ear"), ANTLER = tex("antler"), FLOWERS = tex("flower_crown"),
             WITCH = tex("witch_hat"), TOP_HAT = tex("top_hat");
     private static final int FULL_BRIGHT = 0xF000F0;
+    /** Shader effect for the wings being drawn right now (your own wings only; 0 = normal). */
+    private static int wingFx;
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     public CosmeticsFeature(FeatureRendererContext context) {
@@ -52,6 +54,9 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, B
         try {
             RemoteCosmetics.Look look = lookFor(state.id);
             if (look == null) return;
+            MinecraftClient mcl = MinecraftClient.getInstance();
+            CosmeticsModule cm = mcl.player != null && state.id == mcl.player.getId() ? CosmeticsModule.forRender() : null;
+            wingFx = cm == null ? 0 : dev.tempest.render.CosmeticFx.effectOf(cm.wingEffect.get());
             float age = state.age + (state.id % 97) * 1.7f;      // players don't flap in sync
             BipedEntityModel<PlayerEntityRenderState> model = getContextModel();
             Fit fit = fit(state.id, look);
@@ -150,7 +155,7 @@ public class CosmeticsFeature extends FeatureRenderer<PlayerEntityRenderState, B
             jy[k] = jy[k - 1] - st[4] * size * (float) Math.sin(ph - k * 0.5f);
             if (k < 3) dir += Math.toRadians(st[k + 1]) * (0.6 + 0.4 * Math.sin(ph - k * 0.6));
         }
-        RenderLayer layer = RenderLayers.entityTranslucent(texture);
+        RenderLayer layer = wingFx > 0 ? dev.tempest.render.CosmeticFx.wings(texture, wingFx) : RenderLayers.entityTranslucent(texture);
         Extrude.Mask mask = Extrude.mask(texture, 64, 64);
         // a little thicker at the root than at the tip, like a real wing
         float[] thick = {0.065f * size, 0.05f * size, 0.035f * size};

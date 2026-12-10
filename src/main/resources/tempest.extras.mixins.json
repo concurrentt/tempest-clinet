@@ -57,7 +57,9 @@
     "ClipBlockRecordMixin",
     "ClipViewerTicksMixin",
     "ClipRenderMixin",
-    "ClipTickCounterMixin"
+    "ClipTickCounterMixin",
+    "WorldFxMixin",
+    "CapeFxMixin"
   ],
   "injectors": {
     "defaultRequire": 0

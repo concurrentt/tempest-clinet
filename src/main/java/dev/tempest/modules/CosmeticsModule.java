@@ -21,6 +21,7 @@ public final class CosmeticsModule extends Module {
     public final ModeSetting head = add(new ModeSetting("head", "Head", "None", HEADS));
     public static final String[] HALO_COLORS = {"Gold", "Holy White", "Void Purple", "Crimson", "Theme"};
     public final ModeSetting haloColor = add(new ModeSetting("halo_color", "Halo Color", "Gold", HALO_COLORS));
+    public final ModeSetting wingEffect = add(new ModeSetting("wing_effect", "Wing Effect", "None", dev.tempest.render.CosmeticFx.EFFECTS));
     public final NumberSetting wingSize = add(new NumberSetting("wing_size", "Wing Size", 1.0, 0.6, 1.6, 0.05));
     public final NumberSetting flapSpeed = add(new NumberSetting("flap_speed", "Flap Speed", 1.0, 0, 3, 0.1));
     public final BoolSetting share = add(new BoolSetting("share", "Show Mine To Others", true));

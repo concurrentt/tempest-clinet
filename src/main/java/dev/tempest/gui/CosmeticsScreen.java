@@ -231,7 +231,7 @@ public class CosmeticsScreen extends Screen {
         switch (tab) {
             case CAPES -> {
                 // the cape's front panel (texture is 256x128; the front is 40x64 at 4,4)
-                Identifier tex = Identifier.of("tempest", "textures/cape/" + opt.toLowerCase(Locale.ROOT) + ".png");
+                Identifier tex = Identifier.of("tempest", "textures/cape/" + opt.toLowerCase(Locale.ROOT).replace(' ', '_') + ".png");
                 int w = 26, h = 41;
                 ctx.drawTexture(RenderPipelines.GUI_TEXTURED, tex, cx + (CARD - w) / 2, cy + 5, 4f, 4f, w, h, 40, 64, 256, 128, col);
             }

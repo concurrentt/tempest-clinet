@@ -40,7 +40,35 @@ public final class ShaderSky {
     private static RenderLayer layer;
     private static boolean failed, checked;
 
+    /** Lightning: brightens the sky for a moment (set by WeatherFxModule, fades by itself). */
+    public static volatile float flash;
+
     private ShaderSky() { }
+
+    /**
+     * What the sky shader needs, for anything else that draws the sky (water reflections, the main menu):
+     * time, the packed scene code (without the sun), the sun angle, and r/g/b = turn, brightness / 2, clouds.
+     * Uses Custom Sky's settings when it's on in the Overworld, otherwise the Dynamic sky.
+     */
+    public record Params(float time, int code, float angle, int rgb) { }
+
+    public static Params params(MinecraftClient mc, float tickDelta) {
+        CustomSkyModule m = dev.tempest.module.ModuleManager.get(CustomSkyModule.class);
+        boolean on = CustomSkyModule.active() != null;
+        double speed = m == null ? 1.0 : m.speed.get();
+        float time = (float) (((System.nanoTime() - T0) / 1e9) * speed % 3600.0);
+        int scene = on ? m.sceneIndex() : 0;
+        int stars = m == null ? 4 : MathHelper.clamp((int) Math.round(m.stars.get() * 4), 0, 7);
+        boolean meteors = on && m.meteors.get();
+        int code = scene | (meteors ? 64 : 0) | (stars << 7);
+        float angle = mc.world == null ? 0.02f : MathHelper.clamp(sunAngle(mc, tickDelta), 0f, 0.9999f);
+        float rot = on ? m.rotation.getFloat() : 0f, bright = (m == null ? 1f : m.brightness.getFloat()) * (1f + flash * 1.4f);
+        float clouds = m == null ? 0.42f : m.clouds.getFloat();
+        int r = MathHelper.clamp(Math.round(rot / 360f * 255f), 0, 255);
+        int g = MathHelper.clamp(Math.round(bright / 2f * 255f), 0, 255);
+        int b = MathHelper.clamp(Math.round(clouds * 255f), 0, 255);
+        return new Params(time, code, angle, (r << 16) | (g << 8) | b);
+    }
 
     public static int index(String name) {
         for (int i = 0; i < NAMES.length; i++) if (NAMES[i].equals(name)) return i;
@@ -128,7 +156,7 @@ public final class ShaderSky {
             float angle = MathHelper.clamp(sunAngle(mc, tickDelta), 0f, 0.9999f);
             float v = code + angle;
             int r = MathHelper.clamp(Math.round(m.rotation.getFloat() / 360f * 255f), 0, 255);
-            int g = MathHelper.clamp(Math.round(m.brightness.getFloat() / 2f * 255f), 0, 255);
+            int g = MathHelper.clamp(Math.round(m.brightness.getFloat() * (1f + flash * 1.4f) / 2f * 255f), 0, 255);
             int b = MathHelper.clamp(Math.round(m.clouds.getFloat() * 255f), 0, 255);
             int a = MathHelper.clamp(Math.round(alpha * 255f), 0, 255);
             int argb = (a << 24) | (r << 16) | (g << 8) | b;

@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ClipRenderMixin {
     @Inject(method = "render", at = @At("HEAD"), require = 0)
     private void tempest$clipCamera(RenderTickCounter counter, boolean tick, CallbackInfo ci) {
+        dev.tempest.render.WorldFx.newFrame();
         ReplayPlayer.onRender(counter);
     }
 

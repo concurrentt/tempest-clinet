@@ -72,6 +72,9 @@ public class ModuleManager {
         register(new AutoTradeModule());
         register(new MaceEffectsModule());
         register(new HitParticlesModule());
+        register(new TargetRingModule());
+        register(new BetterWaterModule());
+        register(new WeatherFxModule());
         register(new ItemCounterModule());
         register(new JumpResetModule());
         register(new EnemyArmorModule());

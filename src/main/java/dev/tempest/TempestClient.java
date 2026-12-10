@@ -81,7 +81,10 @@ public class TempestClient implements ClientModInitializer {
 
         // Visuals tab: drawn before (under) every vanilla HUD element.
         HudElementRegistry.attachElementBefore(VanillaHudElements.MISC_OVERLAYS, Identifier.of(MOD_ID, "visuals"),
-                (ctx, tickCounter) -> VisualsRenderer.render(ctx, tickCounter.getTickProgress(false)));
+                (ctx, tickCounter) -> {
+                    VisualsRenderer.render(ctx, tickCounter.getTickProgress(false));
+                    dev.tempest.modules.WeatherFxModule.hud(ctx);
+                });
 
         HudRenderCallback.EVENT.register((ctx, tickCounter) -> {
             MinecraftClient c = MinecraftClient.getInstance();

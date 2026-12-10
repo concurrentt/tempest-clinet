@@ -13,8 +13,8 @@ import dev.tempest.module.NumberSetting;
 public class ClientSettingsModule extends Module {
     public final ModeSetting theme = add(new ModeSetting("theme", "Theme", "Tempest", "Tempest", "Midnight", "Crimson", "Emerald", "Violet", "Amber", "Custom"));
     public final dev.tempest.module.ColorSetting customAccent = add(new dev.tempest.module.ColorSetting("custom_accent", "Custom Theme Colour", 0xFF4FC3F7));
-    public final ModeSetting menuBackground = add(new ModeSetting("menu_bg", "Menu Background", "Nebula",
-            "Nebula", "Galaxy", "Aurora", "Black Hole", "Ringed Planet", "Blood Moon", "Animated", "Plain"));
+    public final ModeSetting menuBackground = add(new ModeSetting("menu_bg", "Menu Background", "Live Sky",
+            "Live Sky", "Nebula", "Galaxy", "Aurora", "Black Hole", "Ringed Planet", "Blood Moon", "Animated", "Plain"));
     public final ModeSetting font = add(new ModeSetting("font", "Font", "Inter", "Inter", "Minecraft"));
     public final ModeSetting menuBlur = add(new ModeSetting("menu_blur", "Menu Blur", "Medium", "Off", "Light", "Medium", "Strong"));
     public final BoolSetting animations = add(new BoolSetting("animations", "Menu Animations", true));

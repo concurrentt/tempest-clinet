@@ -9,11 +9,13 @@ import java.util.Locale;
 
 /**
  * Wear a Tempest cape. Shared with other Tempest players through the Tempest service (see RemoteCosmetics).
- * The texture files are assets/tempest/textures/cape/&lt;name&gt;.png (lower-case option name).
+ * The texture files are assets/tempest/textures/cape/&lt;name&gt;.png (lower-case option name, spaces -> _).
+ * The "FX" capes are drawn by a shader (render/CosmeticFx): galaxy, aurora, lava or holographic, moving.
  */
 public final class CapesModule extends Module {
     public static final String[] CAPES = {"None", "Tempest", "Stormcloud", "Voltage", "Ember", "Frostbite",
-            "Aurora", "Galaxy", "Sakura", "Inferno", "Ocean", "Void", "Royal", "Synthwave"};
+            "Aurora", "Galaxy", "Sakura", "Inferno", "Ocean", "Void", "Royal", "Synthwave",
+            "Galaxy FX", "Aurora FX", "Lava FX", "Holographic FX"};
     public final ModeSetting cape = add(new ModeSetting("cape", "Cape", "Tempest", CAPES));
 
     public CapesModule() {
@@ -26,9 +28,9 @@ public final class CapesModule extends Module {
 
     /** Lower-case file name of the cape to wear, or null when capes are off. */
     public static String selected() {
-        if (previewCape != null) return previewCape.equals("None") ? null : previewCape.toLowerCase(Locale.ROOT);
+        if (previewCape != null) return previewCape.equals("None") ? null : previewCape.toLowerCase(Locale.ROOT).replace(' ', '_');
         CapesModule m = ModuleManager.get(CapesModule.class);
         if (m == null || !m.isEnabled() || m.cape.is("None")) return null;
-        return m.cape.get().toLowerCase(Locale.ROOT);
+        return m.cape.get().toLowerCase(Locale.ROOT).replace(' ', '_');
     }
 }

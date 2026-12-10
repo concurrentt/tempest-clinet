@@ -1,3 +1,18 @@
+## 0.21.32
+
+- Better Water (new, Visuals): shimmering water like a shader pack - moving ripples that reflect the sky (your
+  Custom Sky scene, so it picks up sunsets, auroras, Synthwave, stars...), more mirror-like at low angles, with a sun
+  glint and sparkles. Reflections / Ripples / Range settings.
+- Weather Effects (new, Visuals): soft glowing snowflakes when it snows, heavier rain (extra streaks), lightning
+  flashes that light up the sky and the screen (plus distant flashes during thunderstorms), and ground mist that
+  rolls in around sunrise (or always). Snow and rain only fall where the sky is open.
+- Target Ring (new, Visuals): a glowing ring around whoever you're fighting - Ring (slides up and down them with a
+  wall of light), Orbit (three light trails circling) or Halo; theme, custom, rainbow or health colour.
+- Shader capes and wings: new capes Galaxy FX, Aurora FX, Lava FX and Holographic FX move (drawn by a shader), and
+  Cosmetics has a Wing Effect setting (galaxy, aurora, lava, holographic) for your wings.
+- Main menu background "Live Sky" (new default): your Custom Sky scene drawn live, the camera slowly turning
+  (Dynamic runs through a whole day every few minutes). Client Settings -> Menu Background.
+
 ## 0.21.31
 
 - Clips - Export to MP4: the Video button in the clip player turns the clip into an MP4 (tempest-clips/videos).

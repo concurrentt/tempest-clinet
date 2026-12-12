@@ -85,7 +85,7 @@ public class FriendsScreen extends Screen {
                 continue;
             }
             float rowHover = Draw.hoverProgress("friends-row-" + i, Draw.hit(mx, my, pX + 12, ry, pW - 24, ROW - 3));
-            Draw.panel(ctx, pX + 12, ry, pW - 24, ROW - 3, 6, Draw.lerpColor(Draw.card(), Draw.cardHover(), rowHover), Draw.lerpColor(Draw.border(), Draw.accent(), rowHover * 0.45f));
+            MenuKit.card(ctx, "friend" + i, pX + 12, ry, pW - 24, ROW - 3, Draw.hit(mx, my, pX + 12, ry, pW - 24, ROW - 3), false, 1f);
             Draw.text(ctx, tr, r.name(), pX + 22, ry + 7, Draw.TEXT, false);
             if (r.type() == 1) button(ctx, tr, mx, my, ry, 1, "Remove", 0xE0475B);
             if (r.type() == 3) button(ctx, tr, mx, my, ry, 1, "Add", 0x38D9A0);

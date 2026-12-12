@@ -505,7 +505,7 @@ public final class Accounts {
         }
         root.add("accounts", arr);
         try {
-            Files.writeString(file(), GSON.toJson(root));
+            SafeFiles.writeString(file(), GSON.toJson(root));
         } catch (Exception e) {
             System.err.println("[Tempest] Could not save accounts: " + e);
         }
@@ -563,7 +563,7 @@ public final class Accounts {
         }
         byte[] key = new byte[32];
         new SecureRandom().nextBytes(key);
-        Files.writeString(k, Base64.getEncoder().encodeToString(key));
+        SafeFiles.writeString(k, Base64.getEncoder().encodeToString(key));
         try { Files.setPosixFilePermissions(k, PosixFilePermissions.fromString("rw-------")); } catch (Exception ignored) { }
         return key;
     }

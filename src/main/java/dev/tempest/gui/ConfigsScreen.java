@@ -123,8 +123,7 @@ public class ConfigsScreen extends Screen {
         int x = rowX(), w = rowW(), h = ROW - 4;
         boolean isActive = e.name().equalsIgnoreCase(active);
         float hv = Draw.hoverProgress("cfg_row_" + e.name(), Draw.hit(mx, my, x, ry, w, h));
-        Draw.panel(ctx, x, ry, w, h, 7, Draw.lerpColor(Draw.card(), Draw.cardHover(), hv),
-                isActive ? Draw.withAlpha(Draw.accent(), 0xA0) : Draw.lerpColor(Draw.border(), Draw.withAlpha(Draw.accent(), 0x80), hv));
+        MenuKit.card(ctx, "cfg" + e.name(), x, ry, w, h, Draw.hit(mx, my, x, ry, w, h), isActive, 1f);
         Icons.draw(ctx, "layers", x + 8, ry + 9, 10, isActive ? Draw.accent() : Draw.DIM2);
 
         int textW = w - 30 - btnSpace();

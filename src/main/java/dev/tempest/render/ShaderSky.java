@@ -26,13 +26,13 @@ import net.minecraft.util.math.MathHelper;
 public final class ShaderSky {
     /** Scene names, in the shader's order. */
     public static final String[] NAMES = {"Dynamic", "Clear Day", "Golden Sunset", "Deep Space", "Northern Lights",
-            "Galaxy", "Nebula", "Black Hole", "Blood Moon", "Synthwave"};
+            "Galaxy", "Nebula", "Black Hole", "Total Eclipse", "Ringed Planet"};
     /** Horizon colour of each scene (the fog is pulled towards it); Dynamic / Clear Day follow the time of day. */
-    private static final int[] HORIZON = {0x9EC7F5, 0x9EC7F5, 0xF28C52, 0x080912, 0x08141A, 0x0D0814, 0x1F0D24, 0x0A060D,
-            0x520A08, 0xFF5973};
+    private static final int[] HORIZON = {0xB4CFEA, 0xB4CFEA, 0xE8A45C, 0x050608, 0x07110F, 0x060609, 0x12070A, 0x070606,
+            0x4A2A20, 0x121826};
     /** Top-of-sky colour (the vanilla sky dome underneath is tinted to it). */
-    private static final int[] TOP = {0x2154C7, 0x2154C7, 0x3A4FA8, 0x010104, 0x020308, 0x020104, 0x020105, 0x010102,
-            0x060001, 0x140533};
+    private static final int[] TOP = {0x3F78C8, 0x3F78C8, 0x5A7FA6, 0x010102, 0x020406, 0x010103, 0x030103, 0x010101,
+            0x05070F, 0x040713};
 
     private static final float S = 60f;
     private static final long T0 = System.nanoTime();
@@ -57,13 +57,15 @@ public final class ShaderSky {
         boolean on = CustomSkyModule.active() != null;
         double speed = m == null ? 1.0 : m.speed.get();
         float time = (float) (((System.nanoTime() - T0) / 1e9) * speed % 3600.0);
-        int scene = on ? m.sceneIndex() : 0;
+        // outside the Overworld (the End) there's no blue sky to reflect: use the dark space sky
+        boolean overworld = mc.world == null || mc.world.getRegistryKey() == net.minecraft.world.World.OVERWORLD;
+        int scene = on ? m.sceneIndex() : overworld ? 0 : 3;
         int stars = m == null ? 4 : MathHelper.clamp((int) Math.round(m.stars.get() * 4), 0, 7);
         boolean meteors = on && m.meteors.get();
         int code = scene | (meteors ? 64 : 0) | (stars << 7);
         float angle = mc.world == null ? 0.02f : MathHelper.clamp(sunAngle(mc, tickDelta), 0f, 0.9999f);
         float rot = on ? m.rotation.getFloat() : 0f, bright = (m == null ? 1f : m.brightness.getFloat()) * (1f + flash * 1.4f);
-        float clouds = m == null ? 0.42f : m.clouds.getFloat();
+        float clouds = overcast(mc, m == null ? 0.42f : m.clouds.getFloat(), tickDelta);
         int r = MathHelper.clamp(Math.round(rot / 360f * 255f), 0, 255);
         int g = MathHelper.clamp(Math.round(bright / 2f * 255f), 0, 255);
         int b = MathHelper.clamp(Math.round(clouds * 255f), 0, 255);
@@ -125,15 +127,26 @@ public final class ShaderSky {
         return (r << 16) | (g << 8) | bl;
     }
 
+    /** Rain fills the sky with cloud (the shader draws it overcast instead of a clear sky behind a grey veil). */
+    private static float overcast(MinecraftClient mc, float clouds, float tickDelta) {
+        if (mc.world == null) return clouds;
+        return Math.max(clouds, mc.world.getRainGradient(tickDelta) * 0.95f);
+    }
+
+    /** Only Dynamic follows the clock; the other scenes always look the same, so their fog colour is fixed. */
     public static int horizon(int scene, MinecraftClient mc) {
         scene = MathHelper.clamp(scene, 0, NAMES.length - 1);
-        if (scene <= 1 && mc.world != null) return lerpRgb(0x090D1C, HORIZON[scene], dayAmount(sunAngle(mc, 0f)));
+        if (scene == 0 && mc.world != null) {
+            float d = dayAmount(sunAngle(mc, 0f));
+            int base = lerpRgb(0x090D1C, HORIZON[0], d);
+            return lerpRgb(base, 0xD8905C, 4f * d * (1f - d) * 0.65f);       // warm fog around sunrise / sunset
+        }
         return HORIZON[scene];
     }
 
     public static int top(int scene, MinecraftClient mc) {
         scene = MathHelper.clamp(scene, 0, NAMES.length - 1);
-        if (scene <= 1 && mc.world != null) return lerpRgb(0x020309, TOP[scene], dayAmount(sunAngle(mc, 0f)));
+        if (scene == 0 && mc.world != null) return lerpRgb(0x020309, TOP[0], dayAmount(sunAngle(mc, 0f)));
         return TOP[scene];
     }
 
@@ -152,12 +165,12 @@ public final class ShaderSky {
             float time = (float) (((System.nanoTime() - T0) / 1e9) * m.speed.get() % 3600.0);
             int scene = m.sceneIndex();
             int stars = MathHelper.clamp((int) Math.round(m.stars.get() * 4), 0, 7);
-            int code = scene | (m.meteors.get() ? 64 : 0) | (stars << 7);
+            int code = scene | (m.meteors.get() ? 64 : 0) | (stars << 7) | (m.quality.is("Performance") ? 1024 : 0);
             float angle = MathHelper.clamp(sunAngle(mc, tickDelta), 0f, 0.9999f);
             float v = code + angle;
             int r = MathHelper.clamp(Math.round(m.rotation.getFloat() / 360f * 255f), 0, 255);
             int g = MathHelper.clamp(Math.round(m.brightness.getFloat() * (1f + flash * 1.4f) / 2f * 255f), 0, 255);
-            int b = MathHelper.clamp(Math.round(m.clouds.getFloat() * 255f), 0, 255);
+            int b = MathHelper.clamp(Math.round(overcast(mc, m.clouds.getFloat(), tickDelta) * 255f), 0, 255);
             int a = MathHelper.clamp(Math.round(alpha * 255f), 0, 255);
             int argb = (a << 24) | (r << 16) | (g << 8) | b;
 

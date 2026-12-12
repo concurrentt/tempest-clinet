@@ -3,6 +3,7 @@ package dev.tempest.gui;
 import dev.tempest.TempestConfig;
 import dev.tempest.modules.QuickServersModule;
 import dev.tempest.util.FavoriteServer;
+import dev.tempest.util.Keys;
 import dev.tempest.util.ServerPinger;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.font.TextRenderer;
@@ -10,6 +11,8 @@ import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.option.OptionsScreen;
+import net.minecraft.client.input.KeyInput;
+import org.lwjgl.glfw.GLFW;
 import net.minecraft.text.Text;
 
 import java.util.ArrayList;
@@ -24,6 +27,17 @@ public class TempestTitleScreen extends Screen {
     private final List<Btn> buttons = new ArrayList<>();
     private int logoSize, logoY, titleY, tagY, favX, favY, favW, favH, profX, profY, profW, profH;
     private boolean sideCards;
+    /** Wide screens: the "rail" layout - logo and a column of big buttons on the left, What's new + favourites right. */
+    private boolean rail;
+    private record Rail(String id, String icon, String title, String sub, int rgb) { }
+    private final List<Rail> rails = new ArrayList<>();
+    private int railX, railY, railW, railH, railGap, newsX, newsY, newsW, newsH;
+    private record News(String icon, String title, String line, String action) { }
+    private static final News[] NEWS = {
+            new News("bucket", "Better Water", "Biome colours, rain ripples and shore foam", "visuals"),
+            new News("planet_stars", "Real skies", "Sunlit clouds, eclipse, ringed planet", "visuals"),
+            new News("film_camera", "Clips", "Save the last minute and export it as MP4", "replays"),
+            new News("backpack", "New HUD bits", "Pickup Feed, Lag Meter, Break Ring", "mods")};
 
     public TempestTitleScreen() { super(Text.literal("Tempest")); }
 
@@ -70,6 +84,47 @@ public class TempestTitleScreen extends Screen {
         // favourite servers in the top-left corner, your profile card in the top-right corner
         favW = 196; favH = 146; favX = 6; favY = 6;
         profW = 176; profH = 116; profX = width - profW - 14; profY = 14;
+        rail = width >= 640 && height >= 330;
+        rails.clear();
+        if (rail) {
+            int servers = 0;
+            try { var sl = new net.minecraft.client.option.ServerList(client); sl.loadFile(); servers = sl.size(); } catch (Throwable ignored) { }
+            rails.add(new Rail("single", "person", "Singleplayer", "Your worlds", 0x5BE38A));
+            rails.add(new Rail("multi", "people", "Multiplayer", servers > 0 ? servers + (servers == 1 ? " saved server" : " saved servers") : "Join a server", 0x4DA8FF));
+            rails.add(new Rail("mods", "grid", "Tempest Mods", dev.tempest.module.ModuleManager.all().size() + " mods to switch on", 0xB085FF));
+            rails.add(new Rail("visuals", "planet_stars", "Visuals", "Skies, water and effects", 0xFFB347));
+            rails.add(new Rail("replays", "film_camera", "Clips", "Watch and export your clips", 0xFF6B8B));
+            rails.add(new Rail("options", "gear", "Options", "Video, controls and sound", 0xA9B1C6));
+            railW = Math.min(250, Math.max(200, width / 3 - 20));
+            railX = Math.max(26, Math.round(width * 0.065f));
+            // biggest buttons that still leave the footer free: {button height, gap, logo block}
+            int[][] sizes = {{36, 7, 58}, {34, 5, 56}, {30, 5, 52}, {27, 4, 50}, {25, 3, 48}};
+            int avail = height - 46 - 10;
+            int[] pick = null;
+            for (int[] sz : sizes) {
+                int need = sz[2] + 14 + rails.size() * (sz[0] + sz[1]) + 6 + 20;
+                if (need <= avail) { pick = sz; break; }
+            }
+            if (pick == null) rail = false;
+            else {
+                railH = pick[0];
+                railGap = pick[1];
+                int logoBlock = pick[2];
+                int railStack = logoBlock + 14 + rails.size() * (railH + railGap) + 6 + 20;
+                railY = 10 + Math.max(0, (avail - railStack) / 2) + logoBlock + 14;
+                logoY = railY - logoBlock - 14 + (logoBlock - 44) / 2;
+            }
+            newsW = Math.min(250, width - railX - railW - 60);
+            newsX = width - newsW - 14;
+            newsH = 32 + NEWS.length * 30 + 6;
+            newsY = Math.max(profY + profH + 14, railY);
+            if (rail) {
+                if (newsW >= profW) { profW = newsW; profX = newsX; }      // one tidy right-hand column
+                favX = newsX; favW = newsW;
+                favY = newsY + newsH + 12;
+                sideCards = true;
+            } else rails.clear();
+        }
     }
 
     private float entrance(float delay) {
@@ -132,6 +187,7 @@ public class TempestTitleScreen extends Screen {
         TextRenderer tr = textRenderer;
         float time = MenuKit.time();
         drawBackdrop(ctx, width, height, time);
+        if (rail) { renderRail(ctx, tr, mx, my, time); renderFooter(ctx, tr, mx, my, time); return; }
 
         int cx = width / 2;
         float eLogo = entrance(0f);
@@ -167,6 +223,10 @@ public class TempestTitleScreen extends Screen {
             renderAccountChip(ctx, tr, mx, my, entrance(0.30f));
         }
 
+        renderFooter(ctx, tr, mx, my, time);
+    }
+
+    private void renderFooter(DrawContext ctx, TextRenderer tr, int mx, int my, float time) {
         // footer
         float eFoot = entrance(0.4f);
         String ver = "Tempest " + version() + "  \u00b7  Minecraft 1.21.11";
@@ -187,6 +247,146 @@ public class TempestTitleScreen extends Screen {
         // the hint makes room for the button on narrow screens
         if (ext == null || hintX > ext[0] + ext[2] + 8) {
             Draw.text(ctx, tr, hint, hintX, height - 14, MenuKit.fa(0xFF9096B4, eFoot), false);
+        }
+    }
+
+    // ---------------------------------------------------------------- rail layout (wide screens)
+    private int railBtnY(int i) { return railY + i * (railH + railGap); }
+    private int quitY() { return railBtnY(rails.size()) + 6; }
+
+    private void renderRail(DrawContext ctx, TextRenderer tr, int mx, int my, float time) {
+        // darken the left side so the column reads on any background (a horizontal fade, in strips)
+        int fadeW = Math.min(width, railX + railW + 160);
+        final int strips = 24;
+        for (int i = 0; i < strips; i++) {
+            int x0 = fadeW * i / strips, x1 = fadeW * (i + 1) / strips;
+            float k = 1f - i / (float) strips;
+            ctx.fill(x0, 0, x1, height, Math.round(0x8C * k * k) << 24);
+        }
+
+        // logo, wordmark and tag
+        float eLogo = entrance(0f);
+        int lx = railX + Math.round((1f - eLogo) * -12), ls = 44;
+        float breathe = 0.5f + 0.5f * (float) Math.sin(time * 1.1f);
+        TempestLoading.drawGlow(ctx, lx + ls / 2, logoY + ls / 2, Math.round(ls * (3.2f + 0.3f * breathe)), Draw.accent(), 0.26f * eLogo);
+        TempestLoading.drawLogo(ctx, lx, logoY, ls);
+        int wmH = 22, wmW = Math.round(wmH * WM_W / (float) WM_H);
+        ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, WORDMARK, lx + ls + 12, logoY + 6, 0f, 0f, wmW, wmH, WM_W, WM_H, WM_W, WM_H,
+                MenuKit.fa(0xFFFFFFFF, eLogo));
+        String tag = "CLIENT  \u00b7  " + version();
+        Draw.spaced(ctx, tr, tag, lx + ls + 12 + Draw.spacedW(tr, tag, false, 2) / 2, logoY + 6 + wmH + 6,
+                MenuKit.fa(Draw.lerpColor(Draw.DIM, Draw.accent(), 0.55f), eLogo), false, 2);
+
+        // the big buttons
+        for (int i = 0; i < rails.size(); i++) {
+            Rail r = rails.get(i);
+            float e = entrance(0.08f + i * 0.045f);
+            railButton(ctx, tr, r, railX, railBtnY(i), railW, railH, mx, my, e);
+        }
+        // Quit: small and quiet, under the column
+        float eq = entrance(0.08f + rails.size() * 0.045f);
+        int qy = quitY(), qw = 76;
+        boolean qh = Draw.hit(mx, my, railX, qy, qw, 20);
+        float qp = Draw.hoverProgress("title_rail_quit", qh);
+        Draw.panel(ctx, railX, qy, qw, 20, 10, MenuKit.fa(Draw.lerpColor(0x80121319, 0xC0401820, qp), eq),
+                MenuKit.fa(Draw.lerpColor(0x20FFFFFF, 0xA0FF5C6C, qp), eq));
+        int qc = MenuKit.fa(Draw.lerpColor(0xFFB9BED0, 0xFFFF8A95, qp), eq);
+        Icons.draw(ctx, "power", railX + 11, qy + 6, 9, qc);
+        Draw.text(ctx, tr, "Quit", railX + 26, qy + 6, qc, false);
+
+        // "Back to <server>": jump straight back into the server you just left
+        int[] bk = backBox(tr);
+        if (bk != null) {
+            float eb = entrance(0.35f);
+            boolean bh = Draw.hit(mx, my, bk[0], bk[1], bk[2], bk[3]);
+            float bp = Draw.hoverProgress("title_back_server", bh);
+            float pulse = 0.5f + 0.5f * (float) Math.sin(time * 2.2f);
+            Draw.roundRect(ctx, bk[0] - 2, bk[1] - 2, bk[2] + 4, bk[3] + 4, 12, MenuKit.fa(Draw.withAlpha(0x5BE38A, Math.round(0x18 + 0x20 * pulse * (1 - bp))), eb));
+            Draw.panel(ctx, bk[0], bk[1], bk[2], bk[3], 10, MenuKit.fa(Draw.lerpColor(0xD0122A1C, 0xF0185030, bp), eb), MenuKit.fa(Draw.lerpColor(0x9031B35F, 0xE046D27A, bp), eb));
+            Icons.draw(ctx, "play", bk[0] + 10, bk[1] + (bk[3] - 10) / 2, 10, MenuKit.fa(0xFF8CF5B0, eb));
+            Draw.text(ctx, tr, backLabel(), bk[0] + 26, bk[1] + (bk[3] - 8) / 2, MenuKit.fa(0xFFFFFFFF, eb), false);
+        }
+
+        // right side: profile on top, What's new, favourites
+        renderProfile(ctx, tr, mx, my, entrance(0.30f));
+        renderNews(ctx, tr, mx, my, entrance(0.22f));
+        renderFavorites(ctx, tr, mx, my, entrance(0.32f));
+    }
+
+    /** One big menu button: coloured icon tile, title and a dim line under it; slides right and shows a chevron on hover. */
+    private void railButton(DrawContext ctx, TextRenderer tr, Rail r, int x, int y, int w, int h, int mx, int my, float e) {
+        if (e <= 0.01f) return;
+        boolean mouseOn = Draw.hit(mx, my, x, y, w, h);
+        boolean hv = mouseOn && keyFocus < 0 || keyFocus >= 0 && keyFocus < rails.size() && rails.get(keyFocus) == r;
+        float p = Draw.hoverProgress("title_rail_" + r.id(), hv);
+        x += Math.round((1f - e) * -16) + Math.round(p * 4);
+        int acc = Draw.accent();
+        if (p > 0.01f) Draw.shadow(ctx, x, y, w, h, 10, Math.round(6 * p));
+        Draw.roundRectV(ctx, x, y, w, h, 10, MenuKit.fa(Draw.lerpColor(0xA81A1C26, 0xE0262A38, p), e), MenuKit.fa(Draw.lerpColor(0xA8101118, 0xE0181A24, p), e));
+        Draw.ring(ctx, x, y, w, h, 10, MenuKit.fa(Draw.lerpColor(0x22FFFFFF, Draw.withAlpha(acc, 0xB0), p), e));
+        ctx.fill(x + 10, y + 1, x + w - 10, y + 2, MenuKit.fa(Draw.withAlpha(0xFFFFFF, 0x10 + Math.round(0x18 * p)), e));
+        // accent bar on the left edge, growing on hover
+        int bh = Math.round((h - 14) * p);
+        if (bh > 1) Draw.roundRect(ctx, x + 3, y + (h - bh) / 2, 3, bh, 1, MenuKit.fa(0xFF000000 | acc, e));
+        int ts = h - 12;
+        int tx = x + 10, ty = y + 6;
+        Draw.roundRect(ctx, tx, ty, ts, ts, 7, MenuKit.fa(Draw.withAlpha(r.rgb(), Math.round(0x30 + 0x28 * p)), e));
+        Draw.ring(ctx, tx, ty, ts, ts, 7, MenuKit.fa(Draw.withAlpha(r.rgb(), 0x80), e));
+        int is = Math.round(ts * 0.52f);
+        Icons.draw(ctx, r.icon(), tx + (ts - is) / 2, ty + (ts - is) / 2, is, MenuKit.fa(Draw.lerpColor(0xFF000000 | r.rgb(), 0xFFFFFFFF, 0.35f + 0.4f * p), e));
+        int lx = tx + ts + 10;
+        boolean two = h >= 27;
+        int titleY = two ? y + (h - 20) / 2 : y + (h - 8) / 2;
+        Draw.text(ctx, tr, Draw.bold(r.title()), lx, titleY, MenuKit.fa(0xFFFFFFFF, e), false);
+        if (two) Draw.text(ctx, tr, Draw.ellipsize(tr, r.sub(), w - (lx - x) - 26), lx, titleY + 11, MenuKit.fa(Draw.lerpColor(0xFF8B90A0, 0xFFC9CCD6, p), e), false);
+        if (p > 0.02f) Draw.chevron(ctx, x + w - 14 + Math.round(2 * p), y + h / 2, MenuKit.fa(Draw.withAlpha(0xFFFFFF, Math.round(0xC0 * p)), e));
+    }
+
+    /** "What's new" card: the newest features, each opens where you'd use it. */
+    private void renderNews(DrawContext ctx, TextRenderer tr, int mx, int my, float e) {
+        if (e <= 0.01f || newsW < 170) return;
+        int x = newsX + Math.round((1f - e) * 14), y = newsY;
+        Draw.shadow(ctx, x, y, newsW, newsH, 10, 8);
+        Draw.glass(ctx, x, y, newsW, newsH, 10, MenuKit.fa(Draw.bg(), e), MenuKit.fa(Draw.border(), e));
+        Draw.text(ctx, tr, Draw.bold("What's new"), x + 12, y + 11, MenuKit.fa(Draw.TEXT, e), false);
+        int cw = MenuKit.pill(ctx, tr, x + newsW - 12 - (Draw.textW(tr, "v" + version()) + 12), y + 9, "v" + version(), Draw.accent() & 0xFFFFFF, e);
+        ctx.fill(x + 10, y + 26, x + newsW - 10, y + 27, MenuKit.fa(Draw.border(), e));
+        for (int i = 0; i < NEWS.length; i++) {
+            News n = NEWS[i];
+            int ry = y + 31 + i * 30;
+            boolean hv = Draw.hit(mx, my, x + 6, ry, newsW - 12, 28);
+            float p = Draw.hoverProgress("title_news" + i, hv);
+            if (p > 0.01f) Draw.roundRect(ctx, x + 6, ry, newsW - 12, 28, 7, MenuKit.fa(Draw.withAlpha(0xFFFFFF, 0x12), p * e));
+            MenuKit.iconTile(ctx, x + 11, ry + 4, 20, n.icon(), Draw.accent() & 0xFFFFFF, e);
+            Draw.text(ctx, tr, n.title(), x + 38, ry + 5, MenuKit.fa(Draw.TEXT, e), false);
+            Draw.text(ctx, tr, Draw.ellipsize(tr, n.line(), newsW - 50), x + 38, ry + 16, MenuKit.fa(Draw.lerpColor(Draw.DIM2, Draw.DIM, p), e), false);
+        }
+    }
+
+    private String backLabel() {
+        net.minecraft.client.network.ServerInfo s = dev.tempest.modules.ReconnectModule.last();
+        if (s == null) return null;
+        String name = s.name == null || s.name.isBlank() ? s.address : s.name;
+        return Draw.ellipsize(textRenderer, "Back to " + name, railW - 84 - 34);
+    }
+
+    /** {x, y, w, h} of the "Back to <server>" button (next to Quit), or null when there's no server to go back to. */
+    private int[] backBox(TextRenderer tr) {
+        String l = backLabel();
+        if (l == null) return null;
+        int w = Math.min(railW - 84, Draw.textW(tr, l) + 34);
+        return new int[]{railX + 84, quitY(), w, 20};
+    }
+
+    private void railClick(String id) {
+        switch (id) {
+            case "single" -> client.setScreen(new TempestSinglePlayerScreen(this));
+            case "multi" -> client.setScreen(new TempestMultiplayerScreen(this));
+            case "mods" -> client.setScreen(ExpMenus.open(this));
+            case "visuals" -> client.setScreen(ClickGuiScreen.openTo(dev.tempest.module.Category.VISUALS, this));
+            case "options" -> client.setScreen(new OptionsScreen(this, client.options));
+            case "replays" -> client.setScreen(new dev.tempest.replay.ReplayLibraryScreen(this));
+            default -> { }
         }
     }
 
@@ -271,7 +471,7 @@ public class TempestTitleScreen extends Screen {
 
         int tx = x + 14;
         MenuKit.scaledLeft(ctx, tr, Draw.bold(b.label()), tx, y + h / 2 - 15, 2f, MenuKit.fa(0xFFFFFFFF, e), true);
-        Draw.text(ctx, tr, "Space, galaxies, aurora, black holes", tx, y + h / 2 + 6, MenuKit.fa(0xFFC9CCD6, e), true);
+        Draw.text(ctx, tr, "Real skies, eclipses and ringed planets", tx, y + h / 2 + 6, MenuKit.fa(0xFFC9CCD6, e), true);
         int ax = x + w - 24 + Math.round(3 * p);
         Draw.roundRect(ctx, ax - 4, y + h - 26, 20, 20, 10, MenuKit.fa(Draw.withAlpha(0xFFFFFF, 0x18 + Math.round(0x20 * p)), e));
         Icons.draw(ctx, b.icon(), ax, y + h - 22, 12, MenuKit.fa(Draw.lerpColor(0xD0FFFFFF, 0xFFFFFFFF, p), e));
@@ -286,12 +486,13 @@ public class TempestTitleScreen extends Screen {
 
     private void renderFavorites(DrawContext ctx, TextRenderer tr, int mx, int my, float e) {
         if (e <= 0.01f) return;
-        int x = favX - Math.round((1f - e) * 14);
+        if (rail && favY + 60 > height - 40) return;        // no room under What's new
+        int x = favX + (rail ? Math.round((1f - e) * 14) : -Math.round((1f - e) * 14));
         List<FavoriteServer> favs = TempestConfig.get().favoriteServers;
         int rows = Math.min(favs.size(), 4);
         int h = 36 + Math.max(1, rows) * 26 + 10;
         favH = h;
-        favY = 6;   // pinned to the very top-left corner
+        if (!rail) favY = 6;   // pinned to the very top-left corner (in the rail layout it sits under What's new)
         Draw.shadow(ctx, x, favY, favW, h, 10, 8);
         Draw.glass(ctx, x, favY, favW, h, 10, MenuKit.fa(Draw.bg(), e), MenuKit.fa(Draw.border(), e));
         Draw.text(ctx, tr, Draw.bold("\u2605 Favorites"), x + 12, favY + 11, MenuKit.fa(Draw.TEXT, e), false);
@@ -443,6 +644,32 @@ public class TempestTitleScreen extends Screen {
     }
 
     // ---------------------------------------------------------------- input
+    /** Arrow keys / Tab walk the big buttons, Enter opens the lit one. */
+    private int keyFocus = -1;
+
+    @Override
+    public void mouseMoved(double mouseX, double mouseY) {
+        keyFocus = -1;                                   // the mouse takes over again once it moves
+        super.mouseMoved(mouseX, mouseY);
+    }
+
+    @Override
+    public boolean keyPressed(KeyInput input) {
+        if (rail && !rails.isEmpty()) {
+            int k = input.key(), n = rails.size();
+            if (k == GLFW.GLFW_KEY_DOWN || k == GLFW.GLFW_KEY_TAB && !Keys.shift()) {
+                keyFocus = keyFocus < 0 ? 0 : (keyFocus + 1) % n; return true;
+            }
+            if (k == GLFW.GLFW_KEY_UP || k == GLFW.GLFW_KEY_TAB) {
+                keyFocus = keyFocus < 0 ? n - 1 : (keyFocus + n - 1) % n; return true;
+            }
+            if ((k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER || k == GLFW.GLFW_KEY_SPACE) && keyFocus >= 0 && keyFocus < n) {
+                railClick(rails.get(keyFocus).id()); return true;
+            }
+        }
+        return super.keyPressed(input);
+    }
+
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
         if (click.button() != 0) return super.mouseClicked(click, doubled);
@@ -458,7 +685,24 @@ public class TempestTitleScreen extends Screen {
             dev.tempest.util.Updater.checkNow();
             return true;
         }
+        if (rail) {
+            for (int i = 0; i < rails.size(); i++) {
+                if (Draw.hit(mx, my, railX, railBtnY(i), railW + 6, railH)) { railClick(rails.get(i).id()); return true; }
+            }
+            if (Draw.hit(mx, my, railX, quitY(), 76, 20)) { client.scheduleStop(); return true; }
+            int[] bk = backBox(textRenderer);
+            if (bk != null && Draw.hit(mx, my, bk[0], bk[1], bk[2], bk[3])) {
+                dev.tempest.util.ServerJoin.join(client, dev.tempest.modules.ReconnectModule.last(), this);
+                return true;
+            }
+            if (newsW >= 170) {
+                for (int i = 0; i < NEWS.length; i++) {
+                    if (Draw.hit(mx, my, newsX + 6, newsY + 31 + i * 30, newsW - 12, 28)) { railClick(NEWS[i].action()); return true; }
+                }
+            }
+        }
         for (Btn b : buttons) {
+            if (rail) break;
             if (!Draw.hit(mx, my, b.x(), b.y(), b.w(), b.h())) continue;
             switch (b.id()) {
                 case "single" -> client.setScreen(new TempestSinglePlayerScreen(this));

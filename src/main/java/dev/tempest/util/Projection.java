@@ -46,7 +46,10 @@ public final class Projection {
     }
 
     public static Projection of(MinecraftClient c, DrawContext ctx, float tickDelta) {
-        return new Projection(c.gameRenderer.getCamera(), c.player.getCameraPosVec(tickDelta), ctx.getScaledWindowWidth(), ctx.getScaledWindowHeight());
+        Camera cam = c.gameRenderer.getCamera();
+        // the camera's own position: in third person it sits behind / in front of the player, not at their eyes
+        Vec3d pos = cam.isReady() ? cam.getCameraPos() : c.player.getCameraPosVec(tickDelta);
+        return new Projection(cam, pos, ctx.getScaledWindowWidth(), ctx.getScaledWindowHeight());
     }
 
     // camera space: x = right, y = up, z = forward

@@ -82,25 +82,33 @@ public final class WeatherFxModule extends Module {
 
     // ------------------------------------------------------------------ HUD: the screen lights up for a moment
     public static void hud(DrawContext ctx) {
+        float f = update();
+        if (f <= 0f) return;
+        int a = MathHelper.clamp(Math.round(f * 70), 0, 255);
+        ctx.fill(0, 0, ctx.getScaledWindowWidth(), ctx.getScaledWindowHeight(), (a << 24) | 0xDCE6FF);
+    }
+
+    /** Fades the flash; called from both the HUD and the world drawing, so it still fades with the HUD hidden (F1). */
+    private static float update() {
         long now = System.nanoTime();
         float dt = Math.min(0.1f, (now - lastFrameNs) / 1e9f);
         lastFrameNs = now;
-        if (flash <= 0.001f) { flash = 0; ShaderSky.flash = 0; return; }
+        if (flash <= 0.001f) { flash = 0; ShaderSky.flash = 0; return 0f; }
+        flash *= (float) Math.exp(-dt * 3.2);
         // a quick double flicker, then it fades
         float f = flash * (0.75f + 0.25f * (float) Math.sin(now / 1.6e7));
         ShaderSky.flash = f;
-        int a = MathHelper.clamp(Math.round(f * 70), 0, 255);
-        ctx.fill(0, 0, ctx.getScaledWindowWidth(), ctx.getScaledWindowHeight(), (a << 24) | 0xDCE6FF);
-        flash *= (float) Math.exp(-dt * 3.2);
+        return f;
     }
 
     // ------------------------------------------------------------------ in the world (WorldFx)
-    public static void render(MinecraftClient c, float td) {
+    public static void render(MinecraftClient c, float td, boolean withMist) {
         WeatherFxModule m = on();
         if (m == null || c.world == null) return;
+        update();
         var camera = c.gameRenderer.getCamera();
         Vec3d cam = camera.getCameraPos();
-        if (!m.mist.is("Off") && c.world.getRegistryKey() == World.OVERWORLD) m.drawMist(c, cam, td);
+        if (withMist && !m.mist.is("Off") && c.world.getRegistryKey() == World.OVERWORLD) m.drawMist(c, cam, td);
         float rainLevel = c.world.getRainGradient(td);
         if (rainLevel < 0.05f) return;
         BlockPos at = BlockPos.ofFloored(cam);
@@ -190,11 +198,11 @@ public final class WeatherFxModule extends Module {
         int col = lerp(lerp(base, sky, 0.3f), 0x1A2030, 1f - day);
         float t = WorldFx.seconds();
         int light = WorldFx.camPacked(cam);
-        int a = MathHelper.clamp(Math.round(amt * 255), 0, 255);
+        int a = MathHelper.clamp(Math.round(amt * 1.6f * 255), 0, 255);   // 3 layers now, so each is a bit thicker
         int argb = (a << 24) | col;
-        float R = 80f;
+        float R = 64f;
         BufferBuilder b = WorldFx.begin();
-        int layers = 6;
+        int layers = 3;
         for (int i = 0; i < layers; i++) {
             float layer = i / (float) (layers - 1);
             float y = (float) (mistBase - 0.6 + layer * 3.2 - cam.y);

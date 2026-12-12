@@ -19,6 +19,12 @@ public final class TpsTracker {
         last = now;
     }
 
+    /** Milliseconds since the server last sent the time (it does every second while it's running), -1 if never. */
+    public static long sinceLastMs() { return last == 0 ? -1 : (System.nanoTime() - last) / 1_000_000L; }
+
+    /** Forget everything (new server). */
+    public static void reset() { last = 0; tps = -1; }
+
     /** @return estimated TPS or -1 if unknown/stale */
     public static double tps() {
         if (last == 0 || (System.nanoTime() - last) / 1_000_000_000.0 > 8) return -1;

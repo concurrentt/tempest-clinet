@@ -82,7 +82,9 @@ public class ReplayModModule extends Module {
         VoiceClips.recordVoices = false;
         ReplayRecorder.stopRecording();
         MinecraftClient c = MinecraftClient.getInstance();
-        if (ReplayPlayer.active()) {
+        if (ClipViewer.active()) {
+            ClipViewer.leave(c);                                // (it's only ticked while Clips is on)
+        } else if (ReplayPlayer.active()) {
             ReplayPlayer.stop(c);
             if (c.currentScreen instanceof ReplayScreen) c.setScreen(null);
         }

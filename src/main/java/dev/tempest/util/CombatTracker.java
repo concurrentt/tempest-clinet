@@ -112,7 +112,8 @@ public final class CombatTracker {
         MinecraftClient c = MinecraftClient.getInstance();
         long now = System.currentTimeMillis();
         if (target != null && target.isAlive() && !target.isRemoved() && now - targetTime < 6000) return target;
-        if (c.crosshairTarget instanceof EntityHitResult ehr && ehr.getEntity() instanceof LivingEntity le) return le;
+        if (c.crosshairTarget instanceof EntityHitResult ehr && ehr.getEntity() instanceof LivingEntity le
+                && !(le instanceof net.minecraft.entity.decoration.ArmorStandEntity) && !le.isInvisible()) return le;   // not hologram / NPC stands
         return null;
     }
 

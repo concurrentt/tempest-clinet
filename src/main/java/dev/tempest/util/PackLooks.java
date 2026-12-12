@@ -295,7 +295,7 @@ public final class PackLooks {
         if (root.size() == 0) { Files.deleteIfExists(f); return; }
         CustomPack.ensureMeta();
         Files.createDirectories(f.getParent());
-        Files.writeString(f, GSON.toJson(root), StandardCharsets.UTF_8);
+        SafeFiles.writeString(f, GSON.toJson(root), StandardCharsets.UTF_8);
     }
 
     // ------------------------------------------------------------------ looks (what you picked)
@@ -360,7 +360,7 @@ public final class PackLooks {
             if (e.getValue().clear()) { v.addProperty("clear", true); v.addProperty("opacity", e.getValue().opacity()); }
             o.add(e.getKey(), v);
         }
-        try { Files.writeString(file(), GSON.toJson(o), StandardCharsets.UTF_8); } catch (Exception ignored) { }
+        try { SafeFiles.writeString(file(), GSON.toJson(o), StandardCharsets.UTF_8); } catch (Exception ignored) { }
     }
 
     // ------------------------------------------------------------------ images
@@ -602,7 +602,7 @@ public final class PackLooks {
     private static void setOption(String k, boolean v) {
         JsonObject o = options();
         o.addProperty(k, v);
-        try { Files.writeString(optionsFile(), GSON.toJson(o)); } catch (Exception ignored) { }
+        try { SafeFiles.writeString(optionsFile(), GSON.toJson(o)); } catch (Exception ignored) { }
     }
 
     // ------------------------------------------------------------------ crosshair blending

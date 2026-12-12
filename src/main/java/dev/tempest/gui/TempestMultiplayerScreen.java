@@ -26,7 +26,7 @@ import java.util.List;
  * remove (remove asks for a second click). The bar at the bottom adds a server or connects straight to it.
  */
 public class TempestMultiplayerScreen extends Screen {
-    private static final int ROW = 38, PITCH = 42, BAR_H = 28, BTN = 24;
+    private static final int ROW = 44, PITCH = 50, BAR_H = 28, BTN = 24;
 
     private final Screen parent;
     private final long openedAt = System.nanoTime();
@@ -46,10 +46,10 @@ public class TempestMultiplayerScreen extends Screen {
     }
 
     // ---------------------------------------------------------------- layout
-    private int colW() { return Math.min(520, width - 40); }
+    private int colW() { return Math.min(580, width - 40); }
     private int colX() { return (width - colW()) / 2; }
-    private int headY() { return Math.max(14, Math.round(height * 0.07f)); }
-    private int listTop() { return headY() + 38; }
+    private int headY() { return Math.max(12, Math.round(height * 0.06f)); }
+    private int listTop() { return headY() + 50; }
     private final ServerPreview preview = new ServerPreview();
 
     private int barY() { return height - 16 - BAR_H; }
@@ -83,7 +83,7 @@ public class TempestMultiplayerScreen extends Screen {
         if (selected >= servers.size()) selected = -1;
     }
 
-    private double maxScroll() { return Math.max(0, servers.size() * PITCH - 4 - listH()); }
+    private double maxScroll() { return Math.max(0, servers.size() * PITCH - 6 - listH()); }
 
     private static int pingColor(ServerPinger.Result r) {
         if (r == null || (!r.done && r.pingMs < 0)) return 0xFF8B90A0;
@@ -105,7 +105,7 @@ public class TempestMultiplayerScreen extends Screen {
         lastFrame = now;
         float e = MenuKit.ease(((now - openedAt) / 1_000_000_000f) / 0.4f);
         if (armedDelete != null && System.currentTimeMillis() - armedAt > 2500) armedDelete = null;
-        Draw.menuBackground(ctx, width, height);
+        MenuKit.page(ctx, width, height);
 
         scrollTarget = Math.max(0, Math.min(maxScroll(), scrollTarget));
         scroll += (scrollTarget - scroll) * (1.0 - Math.exp(-dt * 13.0));
@@ -125,71 +125,96 @@ public class TempestMultiplayerScreen extends Screen {
         // rows
         int lt = listTop(), lh = listH();
         boolean inList = my >= lt && my < lt + lh;
-        ctx.enableScissor(x - 2, lt, x + w + 2, lt + lh);
+        int online = 0;
+        for (ServerInfo s : servers) { ServerPinger.Result r = ServerPinger.get(s.address); if (r != null && !r.failed && r.pingMs >= 0) online++; }
+        MenuKit.section(ctx, tr, x + 2, lt - 13, w - 2, servers.isEmpty() ? "Servers" : "Servers  \u00b7  " + online + " online", e);
+        ctx.enableScissor(x - 4, lt - 2, x + w + 4, lt + lh);
         if (servers.isEmpty()) {
             int cx = width / 2, cy = lt + Math.min(70, lh / 3);
-            Icons.draw(ctx, "servers", cx - 12, cy - 30, 24, MenuKit.fa(0x70FFFFFF, e));
-            Draw.centered(ctx, tr, "No saved servers", cx, cy + 2, MenuKit.fa(0xFFD0D3DC, e));
-            Draw.centered(ctx, tr, "Type an address below and press Add", cx, cy + 16, MenuKit.fa(0xFF8B90A0, e));
+            Draw.circle(ctx, cx, cy - 18, 20, MenuKit.fa(0x18FFFFFF, e));
+            Icons.draw(ctx, "servers", cx - 10, cy - 28, 20, MenuKit.fa(0x90FFFFFF, e));
+            Draw.centered(ctx, tr, "No saved servers", cx, cy + 10, MenuKit.fa(0xFFE0E3EC, e));
+            Draw.centered(ctx, tr, "Type an address below and press Add", cx, cy + 24, MenuKit.fa(0xFF8B90A0, e));
         }
+        long nowMs = System.nanoTime();
         for (int i = 0; i < servers.size(); i++) {
-            int ry = lt + i * PITCH - (int) Math.round(scroll) + Math.round((1f - e) * (8 + i * 3));
-            if (ry + ROW < lt || ry > lt + lh) continue;
+            float ei = MenuKit.ease(((nowMs - openedAt) / 1e9f - 0.05f - Math.min(8, i) * 0.035f) / 0.4f);
+            int ry = lt + i * PITCH - (int) Math.round(scroll) + Math.round((1f - ei) * 10);
+            if (ry + ROW < lt - 2 || ry > lt + lh) continue;
             ServerInfo s = servers.get(i);
             ServerPinger.ping(s.address); // refreshes at most every 20s
             ServerPinger.Result r = ServerPinger.get(s.address);
             boolean hv = inList && Draw.hit(mx, my, x, ry, w, ROW);
             boolean sel = i == selected;
             String key = "mp" + s.address;
-            MenuKit.row(ctx, key, x, ry, w, ROW, hv, sel, e);
+            MenuKit.card(ctx, key, x, ry, w, ROW, hv, sel, ei);
             byte[] png = r != null && r.favicon != null ? r.favicon : s.getFavicon();
             if (r != null && r.favicon != null && !java.util.Arrays.equals(r.favicon, s.getFavicon())) s.setFavicon(r.favicon);   // remembered in servers.dat
             Identifier icon = ServerIcons.get(s.address, png);
-            if (icon != null) MenuKit.serverIcon(ctx, icon, x + 7, ry + 6, 26, e);
-            else MenuKit.iconTile(ctx, x + 7, ry + 6, 26, "globe", nameColor(s.name), e);
+            if (icon != null) MenuKit.serverIcon(ctx, icon, x + 9, ry + 6, 32, ei);
+            else MenuKit.iconTile(ctx, x + 9, ry + 6, 32, "globe", nameColor(s.name), ei);
 
+            boolean pending = r == null || (!r.done && r.pingMs < 0);
+            boolean offline = !pending && (r.failed || r.pingMs < 0);
             boolean fav = QuickServersModule.isFavorite(s.address);
             int right = x + w - 10;
             int infoW;
             if (hv || sel) {
-                // [Join] [star] [trash]
-                int tx = right - 18, sx = tx - 22, jx = sx - 6 - 56;
-                int by = ry + (ROW - 22) / 2;
-                MenuKit.flatButton(ctx, tr, key + "join", jx, by, 56, 22, "play", "Join", MenuKit.GREEN, hv && Draw.hit(mx, my, jx, by, 56, 22), true, e);
-                boolean overStar = hv && Draw.hit(mx, my, sx, ry + 10, 18, 18);
-                Icons.draw(ctx, fav ? "star_filled" : "star_outline", sx + 2, ry + 12, 14,
-                        MenuKit.fa(fav ? 0xFFFFD34D : (overStar ? 0xFFFFFFFF : 0xFF8B90A0), e));
-                boolean overTrash = hv && Draw.hit(mx, my, tx, ry + 10, 18, 18);
+                // [star] [trash] [Join]
+                int jw = 60, jx = right - jw, by = ry + (ROW - 22) / 2;
+                MenuKit.flatButton(ctx, tr, key + "join", jx, by, jw, 22, "play", "Join", MenuKit.GREEN, hv && Draw.hit(mx, my, jx, by, jw, 22), true, ei);
+                int tx = jx - 26, sx = tx - 26;
+                boolean overStar = hv && Draw.hit(mx, my, sx, by, 22, 22);
+                MenuKit.iconButton(ctx, key + "star", sx, by, 22, fav ? "star_filled" : "star_outline", overStar, fav ? 0xFFFFD34D : 0xFFC9CCD6, ei);
+                boolean overTrash = hv && Draw.hit(mx, my, tx, by, 22, 22);
                 boolean armed = s.address.equals(armedDelete);
-                Icons.draw(ctx, "trash", tx + 2, ry + 12, 14, MenuKit.fa(armed ? 0xFFFF5C6C : (overTrash ? 0xFFFFFFFF : 0xFF8B90A0), e));
+                MenuKit.iconButton(ctx, key + "trash", tx, by, 22, "trash", overTrash, armed ? 0xFFFF5C6C : 0xFFC9CCD6, ei);
+                int ex = sx - 26;
+                boolean overEdit = hv && Draw.hit(mx, my, ex, by, 22, 22);
+                MenuKit.iconButton(ctx, key + "edit", ex, by, 22, "pencil", overEdit, 0xFFC9CCD6, ei);
                 if (overStar) tip = fav ? "Remove from favorites" : "Add to favorites";
                 if (overTrash) tip = armed ? "Click again to remove" : "Remove server";
-                infoW = right - jx + 8;
+                if (overEdit) tip = "Edit name / address";
+                infoW = right - ex + 8;
             } else {
                 int col = pingColor(r);
-                String ping = r == null || (!r.done && r.pingMs < 0) ? "..." : (r.failed || r.pingMs < 0) ? "offline" : r.pingMs + " ms";
+                String ping = pending ? "..." : offline ? "offline" : r.pingMs + " ms";
                 int pw = Draw.textW(tr, ping);
-                Draw.text(ctx, tr, ping, right - pw, ry + 9, MenuKit.fa(col, e), false);
-                Icons.draw(ctx, "signal", right - pw - 14, ry + 8, 10, MenuKit.fa(col, e));
-                String pl = r != null && r.online >= 0 && !r.failed ? r.online + " / " + r.max : "";
-                if (!pl.isEmpty()) Draw.text(ctx, tr, pl, right - Draw.textW(tr, pl), ry + 22, MenuKit.fa(0xFF8B90A0, e), false);
-                infoW = Math.max(pw + 16, Draw.textW(tr, pl)) + 12;
+                Draw.text(ctx, tr, ping, right - pw, ry + 9, MenuKit.fa(col, ei), false);
+                MenuKit.signalBars(ctx, right - pw - 16, ry + 8, r == null ? -1 : r.pingMs, pending, offline, ei);
+                int plW = 0;
+                if (r != null && r.online >= 0 && !r.failed) {
+                    String pl = r.online + " / " + r.max;
+                    plW = Draw.textW(tr, pl) + 12;
+                    MenuKit.pill(ctx, tr, right - plW, ry + 23, pl, r.online > 0 ? 0x5BE38A : 0x8B90A0, ei);
+                }
+                infoW = Math.max(pw + 22, plW) + 12;
             }
-            int textMax = w - 50 - infoW;
+            int textX = x + 50, textMax = w - 50 - infoW;
             String nm = Draw.ellipsize(tr, s.name, textMax - (fav ? 14 : 0));
-            Draw.text(ctx, tr, nm, x + 42, ry + 9, MenuKit.fa(0xFFFFFFFF, e), false);
-            if (fav && !(hv || sel)) Icons.draw(ctx, "star_filled", x + 46 + Draw.textW(tr, nm), ry + 9, 8, MenuKit.fa(0xFFFFD34D, e));
-            Draw.text(ctx, tr, Draw.ellipsize(tr, s.address, textMax), x + 42, ry + 22, MenuKit.fa(0xFF8B90A0, e), false);
+            Draw.text(ctx, tr, Draw.bold(nm), textX, ry + 9, MenuKit.fa(0xFFFFFFFF, ei), false);
+            int nmW = Draw.textW(tr, Draw.bold(nm));
+            if (fav) Icons.draw(ctx, "star_filled", textX + nmW + 5, ry + 9, 8, MenuKit.fa(0xFFFFD34D, ei));
+            // second line: the server's message of the day (with its colours), or its address
+            if (r != null && r.motd != null && !offline) {
+                java.util.List<net.minecraft.text.OrderedText> lines = tr.wrapLines(r.motd, Math.max(40, textMax));
+                if (!lines.isEmpty()) ctx.drawText(tr, lines.get(0), textX, ry + 24, MenuKit.fa(0xFFFFFFFF, ei), false);
+            } else {
+                Draw.text(ctx, tr, Draw.ellipsize(tr, offline ? s.address + "  \u00b7  can't connect" : s.address, textMax), textX, ry + 24,
+                        MenuKit.fa(offline ? 0xFFFF8A95 : 0xFF8B90A0, ei), false);
+            }
         }
-        MenuKit.listFades(ctx, x - 2, lt, w + 4, lh, scroll, maxScroll());
+        MenuKit.listFades(ctx, x - 4, lt - 2, w + 8, lh + 2, scroll, maxScroll());
         ctx.disableScissor();
-        Draw.scrollbar(ctx, x + w + 5, lt + 2, lh - 4, maxScroll(), scroll);
+        Draw.scrollbar(ctx, x + w + 6, lt + 2, lh - 4, maxScroll(), scroll);
 
         // bottom bar: [ address ............ ] [+ Add] [> Connect]
         int by = barY();
         boolean focus = address.isFocused();
         boolean hasText = !address.getText().trim().isEmpty();
-        Draw.panel(ctx, x, by, fieldW(), BAR_H, 6, MenuKit.fa(0xD81A1B20, e), MenuKit.fa(focus ? 0x90FFFFFF : 0x26FFFFFF, e));
+        float ff = Draw.hoverProgress("mp_field_focus", focus);
+        Draw.panel(ctx, x, by, fieldW(), BAR_H, 8, MenuKit.fa(Draw.lerpColor(0xD81A1B20, 0xE8202230, ff), e),
+                MenuKit.fa(Draw.lerpColor(0x26FFFFFF, Draw.withAlpha(Draw.accent(), 0xC0), ff), e));
         Icons.draw(ctx, "globe", x + 10, by + 9, 10, MenuKit.fa(focus ? 0xFFFFFFFF : 0xFF8B90A0, e));
         address.setX(x + 28);
         address.setY(by + 10);
@@ -259,8 +284,8 @@ public class TempestMultiplayerScreen extends Screen {
                 int ry = lt + i * PITCH - (int) Math.round(scroll);
                 if (!Draw.hit(mx, my, x, ry, w, ROW)) continue;
                 ServerInfo s = servers.get(i);
-                int right = x + w - 10, tx = right - 18, sx = tx - 22, jx = sx - 6 - 56;
-                if (Draw.hit(mx, my, tx, ry + 10, 18, 18)) {
+                int right = x + w - 10, jw = 60, jx = right - jw, tx = jx - 26, sx = tx - 26, byy = ry + (ROW - 22) / 2;
+                if (Draw.hit(mx, my, tx, byy, 22, 22)) {
                     if (s.address.equals(armedDelete)) {
                         try { saved.remove(s); saved.saveFile(); } catch (Exception ignored) { }
                         armedDelete = null;
@@ -271,8 +296,9 @@ public class TempestMultiplayerScreen extends Screen {
                     }
                     return true;
                 }
-                if (Draw.hit(mx, my, sx, ry + 10, 18, 18)) { QuickServersModule.toggle(s.name, s.address); return true; }
-                if (Draw.hit(mx, my, jx, ry + (ROW - 22) / 2, 56, 22)) { join(s); return true; }
+                if (Draw.hit(mx, my, sx, byy, 22, 22)) { QuickServersModule.toggle(s.name, s.address); return true; }
+                if (Draw.hit(mx, my, sx - 26, byy, 22, 22)) { edit(s); return true; }
+                if (Draw.hit(mx, my, jx, byy, jw, 22)) { join(s); return true; }
                 long now = System.currentTimeMillis();
                 if (selected == i && now - lastClickMs < 400) join(s);
                 selected = i;
@@ -282,6 +308,21 @@ public class TempestMultiplayerScreen extends Screen {
         }
         address.setFocused(false);
         return false;
+    }
+
+    /** Minecraft's own edit box for a saved server; saved when you press Done. */
+    private void edit(ServerInfo s) {
+        client.setScreen(new net.minecraft.client.gui.screen.multiplayer.AddServerScreen(this, Text.translatable("manageServer.edit.title"), ok -> {
+            if (ok) try { saved.saveFile(); } catch (Exception ignored) { }
+            client.setScreen(this);
+        }, s));
+    }
+
+    /** Keep the server picked with the arrow keys on screen. */
+    private void reveal() {
+        double top = selected * PITCH, bottom = top + ROW;
+        if (top < scrollTarget) scrollTarget = top;
+        else if (bottom > scrollTarget + listH()) scrollTarget = Math.min(maxScroll(), bottom - listH());
     }
 
     @Override
@@ -298,8 +339,8 @@ public class TempestMultiplayerScreen extends Screen {
             if (selected >= 0 && selected < servers.size()) { join(servers.get(selected)); return true; }
         }
         if (super.keyPressed(input)) return true;
-        if (k == GLFW.GLFW_KEY_DOWN && !servers.isEmpty()) { selected = Math.min(servers.size() - 1, selected + 1); return true; }
-        if (k == GLFW.GLFW_KEY_UP && !servers.isEmpty()) { selected = Math.max(0, selected - 1); return true; }
+        if (k == GLFW.GLFW_KEY_DOWN && !servers.isEmpty()) { selected = Math.min(servers.size() - 1, selected + 1); reveal(); return true; }
+        if (k == GLFW.GLFW_KEY_UP && !servers.isEmpty()) { selected = Math.max(0, selected - 1); reveal(); return true; }
         return false;
     }
 

@@ -54,7 +54,12 @@ public final class RemoteCosmetics {
         String head = pick(str(c, "head"), CosmeticsModule.HEADS);
         String halo = pick(str(c, "halo"), CosmeticsModule.HALO_COLORS);
         float ws = 1f;
-        try { if (c.has("wingSize")) ws = Math.max(0.6f, Math.min(1.6f, c.get("wingSize").getAsFloat())); } catch (Exception ignored) { }
+        try {
+            if (c.has("wingSize")) {
+                float v = c.get("wingSize").getAsFloat();
+                if (Float.isFinite(v)) ws = Math.max(0.6f, Math.min(1.6f, v));      // NaN would break the wing model
+            }
+        } catch (Exception ignored) { }
         if ("None".equals(cape)) cape = null;
         boolean anything = cape != null || (wings != null && !wings.equals("None")) || (head != null && !head.equals("None"));
         if (!anything) return null;

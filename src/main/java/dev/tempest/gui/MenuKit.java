@@ -90,11 +90,7 @@ public final class MenuKit {
 
     /** Rounded list row; returns nothing, just paints the background with hover / selected states. */
     public static void row(DrawContext c, String key, int x, int y, int w, int h, boolean hover, boolean selected, float alpha) {
-        float p = Draw.hoverProgress("row:" + key, hover);
-        float s = Draw.hoverProgress("rowsel:" + key, selected);
-        int fill = Draw.lerpColor(Draw.lerpColor(0xB41A1B20, 0xD026282F, p), 0xDC2C2E37, s);
-        int border = Draw.lerpColor(Draw.lerpColor(0x1EFFFFFF, 0x40FFFFFF, p), 0xB0FFFFFF, s);
-        Draw.panel(c, x, y, w, h, 7, fa(fill, alpha), fa(border, alpha));
+        card(c, "row:" + key, x, y, w, h, hover, selected, alpha);       // same look as the menu lists everywhere
     }
 
     /** Coloured icon tile at the start of a row. */
@@ -189,5 +185,98 @@ public final class MenuKit {
         if (s < 86400) return (s / 3600) + " h ago";
         if (s < 86400L * 30) return (s / 86400) + " d ago";
         return (s / (86400L * 30)) + " mo ago";
+    }
+
+    // ------------------------------------------------------------------ v2 pieces (menus redesign)
+
+    /**
+     * A texture drawn into a rounded rectangle (corners properly cut off): one scissor band for the middle and thin
+     * bands for the corner rows. u/v/rw/rh pick the part of the texture (texW x texH) that fills the rectangle.
+     */
+    public static void roundedImage(DrawContext c, net.minecraft.util.Identifier tex, int x, int y, int w, int h, int r,
+                                    float u, float v, int rw, int rh, int texW, int texH, int tint) {
+        if (w <= 0 || h <= 0) return;
+        r = Math.max(0, Math.min(r, Math.min(w, h) / 2));
+        for (int band = -r; band <= r; band++) {
+            int y0, y1, inset;
+            if (band == 0) { y0 = y + r; y1 = y + h - r; inset = 0; }
+            else {
+                int row = Math.abs(band) - 1;
+                double dy = r - row - 0.5;
+                inset = (int) Math.ceil(r - Math.sqrt(Math.max(0, r * r - dy * dy)));
+                y0 = band < 0 ? y + row : y + h - 1 - row;
+                y1 = y0 + 1;
+            }
+            if (y1 <= y0) continue;
+            c.enableScissor(x + inset, y0, x + w - inset, y1);
+            c.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, tex, x, y, u, v, w, h, rw, rh, texW, texH, tint);
+            c.disableScissor();
+        }
+    }
+
+    /** A square 64x64 icon (world / server) shown "cover" style across a wide rectangle - a soft, blurry banner. */
+    public static void banner(DrawContext c, net.minecraft.util.Identifier icon, int x, int y, int w, int h, int r, int tint) {
+        float aspect = w / (float) h;
+        int rw = 64, rh = Math.max(4, Math.round(64 / aspect));
+        roundedImage(c, icon, x, y, w, h, r, 0f, (64 - rh) / 2f, rw, rh, 64, 64, tint);
+    }
+
+    /** Small caps label with a hairline running to the right edge: separates sections in a list. */
+    public static void section(DrawContext c, TextRenderer tr, int x, int y, int w, String label, float alpha) {
+        String up = label.toUpperCase(java.util.Locale.ROOT);
+        int lw = Draw.spacedW(tr, up, false, 1);
+        Draw.spaced(c, tr, up, x + lw / 2, y, fa(0xFF8E94AA, alpha), false, 1);
+        int lx = x + lw + 8;
+        if (w - lw - 8 > 0) c.fill(lx, y + 4, x + w, y + 5, fa(0x22FFFFFF, alpha));
+    }
+
+    /**
+     * List row, v2: glassy card, an accent bar on the left that grows on hover / selection, a soft accent glow when
+     * selected, and a faint top highlight.
+     */
+    public static void card(DrawContext c, String key, int x, int y, int w, int h, boolean hover, boolean selected, float alpha) {
+        float p = Draw.hoverProgress("card:" + key, hover);
+        float s = Draw.hoverProgress("cardsel:" + key, selected);
+        int acc = Draw.accent();
+        if (s > 0.02f) Draw.roundRect(c, x - 2, y - 2, w + 4, h + 4, 10, fa(Draw.withAlpha(acc, 0x22), s * alpha));
+        int top = Draw.lerpColor(Draw.lerpColor(0xB01B1D26, 0xD0252833, p), 0xE02A2D3B, s);
+        int bot = Draw.lerpColor(Draw.lerpColor(0xB0121319, 0xD0191B23, p), 0xE01C1E28, s);
+        Draw.roundRectV(c, x, y, w, h, 8, fa(top, alpha), fa(bot, alpha));
+        int border = Draw.lerpColor(Draw.lerpColor(0x18FFFFFF, 0x34FFFFFF, p), Draw.withAlpha(acc, 0xB0), s);
+        Draw.ring(c, x, y, w, h, 8, fa(border, alpha));
+        c.fill(x + 8, y + 1, x + w - 8, y + 2, fa(Draw.withAlpha(0xFFFFFF, 0x0C + Math.round(0x10 * Math.max(p, s))), alpha));
+        float bar = Math.max(p * 0.6f, s);
+        if (bar > 0.02f) {
+            int bh = Math.round((h - 14) * bar);
+            Draw.roundRect(c, x + 2, y + (h - bh) / 2, 3, Math.max(2, bh), 1, fa(0xFF000000 | acc, alpha * Math.min(1f, bar * 1.4f)));
+        }
+    }
+
+    /** Coloured pill with text (game mode, "Online", "Favourite"...). Returns its width. */
+    public static int pill(DrawContext c, TextRenderer tr, int x, int y, String label, int rgb, float alpha) {
+        int w = Draw.textW(tr, label) + 12;
+        Draw.roundRect(c, x, y, w, 13, 6, fa(Draw.withAlpha(rgb, 0x30), alpha));
+        Draw.ring(c, x, y, w, 13, 6, fa(Draw.withAlpha(rgb, 0x70), alpha));
+        Draw.text(c, tr, label, x + 6, y + 3, fa(Draw.lerpColor(0xFF000000 | rgb, 0xFFFFFFFF, 0.45f), alpha), false);
+        return w;
+    }
+
+    /** Four signal bars for a ping (grey while pinging, red when offline). */
+    public static void signalBars(DrawContext c, int x, int y, int pingMs, boolean pending, boolean offline, float alpha) {
+        int bars = pending || offline ? 0 : pingMs < 60 ? 4 : pingMs < 120 ? 3 : pingMs < 250 ? 2 : 1;
+        int col = offline ? 0xFFFF5C6C : pending ? 0xFF8B90A0 : bars >= 3 ? 0xFF5BE38A : bars == 2 ? 0xFFFFD34D : 0xFFFF7A5C;
+        for (int i = 0; i < 4; i++) {
+            int bh = 3 + i * 2, bx = x + i * 3;
+            boolean on = i < bars || (pending && ((System.currentTimeMillis() / 220) % 4) == i);
+            c.fill(bx, y + 9 - bh, bx + 2, y + 9, fa(on ? col : 0x40FFFFFF, alpha));
+        }
+        if (offline) { c.fill(x + 3, y + 1, x + 9, y + 2, fa(col, alpha)); }
+    }
+
+    /** The shared page backdrop for the menu screens: the live backdrop, darker, with a soft vignette. */
+    public static void page(DrawContext c, int w, int h) {
+        Draw.menuBackground(c, w, h);
+        c.fillGradient(0, 0, w, Math.max(1, h / 4), 0x60000000, 0x00000000);
+        c.fillGradient(0, h - Math.max(1, h / 3), w, h, 0x00000000, 0x80000000);
     }
 }

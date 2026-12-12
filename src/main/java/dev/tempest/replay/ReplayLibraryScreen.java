@@ -42,7 +42,7 @@ public class ReplayLibraryScreen extends Screen {
 
     private int x0() { return width / 2 - Math.min(W, width - 20) / 2; }
     private int w() { return Math.min(W, width - 20); }
-    private int listTop() { return 52; }
+    private int listTop() { return 58; }
     private int listH() { return height - listTop() - 34; }
 
     private void flash(String s) { status = s; statusAt = System.currentTimeMillis(); }
@@ -50,47 +50,50 @@ public class ReplayLibraryScreen extends Screen {
     @Override
     public void render(DrawContext ctx, int mx, int my, float delta) {
         TextRenderer tr = textRenderer;
-        if (client != null && client.world == null) Draw.menuBackground(ctx, width, height);
-        ctx.fill(0, 0, width, height, 0x90000000);
+        if (client != null && client.world == null) MenuKit.page(ctx, width, height);
+        else ctx.fill(0, 0, width, height, 0x90000000);
         int x = x0(), w = w();
-        Draw.text(ctx, tr, Draw.bold("Clips"), x, 20, 0xFFFFFFFF, true);
-        String sub = clips.isEmpty() ? "" : clips.size() + " clip" + (clips.size() == 1 ? "" : "s");
-        Draw.text(ctx, tr, sub, x, 33, 0xFF9DA2B3, false);
+        String sub = clips.isEmpty() ? "Nothing saved yet" : clips.size() + " clip" + (clips.size() == 1 ? "" : "s");
+        MenuKit.titleBar(ctx, tr, x, 14, "Clips", sub, Draw.hit(mx, my, x, 14, 24, 24), 1f);
         // open folder
         int fx = x + w - 92;
-        boolean fh = Draw.hit(mx, my, fx, 18, 92, 18);
-        Draw.panel(ctx, fx, 18, 92, 18, 6, fh ? 0xE02A2C38 : 0xC01A1B22, 0x30FFFFFF);
-        Icons.draw(ctx, "box", fx + 6, 22, 10, 0xFFFFFFFF);
-        Draw.text(ctx, tr, "Open Folder", fx + 20, 23, 0xFFFFFFFF, false);
+        MenuKit.flatButton(ctx, tr, "clips_folder", fx, 16, 92, 20, "box", "Open Folder", MenuKit.DARK, Draw.hit(mx, my, fx, 16, 92, 20), true, 1f);
 
         int lt = listTop(), lh = listH();
+        if (!clips.isEmpty()) MenuKit.section(ctx, tr, x + 2, lt - 12, w - 2, "Your clips", 1f);
         if (clips.isEmpty()) {
-            Draw.centered(ctx, tr, "No clips yet", width / 2, lt + 30, 0xFFD0D3DC);
-            Draw.centered(ctx, tr, "In a world press M to clip the last 30-60 seconds (voice chat included)", width / 2, lt + 44, 0xFF8B90A0);
+            int cy = lt + 40;
+            Draw.circle(ctx, width / 2, cy - 18, 20, 0x18FFFFFF);
+            Icons.draw(ctx, "film_camera", width / 2 - 10, cy - 28, 20, 0x90FFFFFF);
+            Draw.centered(ctx, tr, "No clips yet", width / 2, cy + 10, 0xFFE0E3EC);
+            Draw.centered(ctx, tr, "In a world press M to clip the last 30-60 seconds (voice chat included)", width / 2, cy + 24, 0xFF8B90A0);
         }
-        ctx.enableScissor(x - 2, lt, x + w + 2, lt + lh);
+        ctx.enableScissor(x - 4, lt - 2, x + w + 4, lt + lh);
         SimpleDateFormat df = new SimpleDateFormat("MMM d, HH:mm");
         for (int i = 0; i < clips.size(); i++) {
             int ry = lt + i * (ROW + 4) - (int) Math.round(scroll);
             if (ry + ROW < lt || ry > lt + lh) continue;
             ReplayFile.Info c = clips.get(i);
             boolean hv = Draw.hit(mx, my, x, ry, w, ROW) && my >= lt && my < lt + lh;
-            Draw.panel(ctx, x, ry, w, ROW, 8, hv ? 0xE0222430 : 0xC0181A22, hv ? Draw.withAlpha(Draw.accent(), 0x90) : 0x26FFFFFF);
-            MenuKit.iconTile(ctx, x + 6, ry + 6, 26, "play", Draw.accent() & 0xFFFFFF, 1f);
-            Draw.text(ctx, tr, Draw.bold(df.format(new Date(c.recordedAt()))), x + 40, ry + 8, 0xFFFFFFFF, false);
-            String line = c.whereLabel() + "  ·  " + dimName(c.dimension()) + "  ·  " + fmt(c.seconds()) + (c.voice() ? "  ·  Voice chat" : "");
+            MenuKit.card(ctx, "clip" + c.file(), x, ry, w, ROW, hv, false, 1f);
+            MenuKit.iconTile(ctx, x + 8, ry + 6, 26, c.voice() ? "broadcast" : "film_camera", Draw.accent() & 0xFFFFFF, 1f);
+            net.minecraft.text.Text title = Draw.bold(df.format(new Date(c.recordedAt())));
+            Draw.text(ctx, tr, title, x + 40, ry + 8, 0xFFFFFFFF, false);
+            MenuKit.pill(ctx, tr, x + 40 + Draw.textW(tr, title) + 6, ry + 6, fmt(c.seconds()), Draw.accent() & 0xFFFFFF, 1f);
+            String line = c.whereLabel() + "  ·  " + dimName(c.dimension()) + (c.voice() ? "  ·  Voice chat" : "");
             Draw.text(ctx, tr, Draw.ellipsize(tr, line, w - 40 - 120), x + 40, ry + 21, 0xFF8B90A0, false);
             // [Watch] [trash]
             int wx = x + w - 96, by = ry + 10;
             boolean wh = hv && Draw.hit(mx, my, wx, by, 62, 18);
-            Draw.panel(ctx, wx, by, 62, 18, 6, wh ? 0xFF3FAE6A : 0xC02E7D4E, 0x40FFFFFF);
-            Draw.text(ctx, tr, "Watch", wx + 31 - Draw.textW(tr, "Watch") / 2, by + 5, 0xFFFFFFFF, false);
+            MenuKit.flatButton(ctx, tr, "clip_watch" + i, wx, by, 62, 18, "play", "Watch", MenuKit.GREEN, wh, true, 1f);
             int tx = x + w - 26;
             boolean armed = c.file().equals(armedDelete);
             boolean th = hv && Draw.hit(mx, my, tx, by, 18, 18);
-            Icons.draw(ctx, "trash", tx + 2, by + 2, 14, armed ? 0xFFFF5C6C : th ? 0xFFFFFFFF : 0xFF8B90A0);
+            MenuKit.iconButton(ctx, "clip_trash" + i, tx, by, 18, "trash", th, armed ? 0xFFFF5C6C : 0xFFC9CCD6, 1f);
         }
+        MenuKit.listFades(ctx, x - 4, lt - 2, w + 8, lh + 2, scroll, Math.max(0, clips.size() * (ROW + 4) - lh));
         ctx.disableScissor();
+        Draw.scrollbar(ctx, x + w + 6, lt + 2, lh - 4, Math.max(0, clips.size() * (ROW + 4) - lh), scroll);
 
         String hint = System.currentTimeMillis() - statusAt < 5000 && !status.isEmpty() ? status
                 : "Watch opens a clip on its own - no joining anything.  Esc to go back.";
@@ -115,7 +118,8 @@ public class ReplayLibraryScreen extends Screen {
     public boolean mouseClicked(Click click, boolean doubled) {
         double mx = click.x(), my = click.y();
         int x = x0(), w = w();
-        if (Draw.hit(mx, my, x + w - 92, 18, 92, 18)) {
+        if (click.button() == 0 && Draw.hit(mx, my, x, 14, 24, 24)) { close(); return true; }
+        if (Draw.hit(mx, my, x + w - 92, 16, 92, 20)) {
             try { Files.createDirectories(ReplayFile.dir()); } catch (Exception ignored) { }
             Util.getOperatingSystem().open(ReplayFile.dir());
             return true;

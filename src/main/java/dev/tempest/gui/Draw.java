@@ -638,12 +638,24 @@ public final class Draw {
         c.fillGradient(0, h - Math.max(1, h / 5), w, h, 0x00000000, 0x90000000);
     }
 
+    /**
+     * Thin scrollbar: a faint track the full height of the list and a rounded thumb tinted with the theme accent.
+     * It shows clearly while the list moves, then settles to a quieter look.
+     */
     public static void scrollbar(DrawContext c, int x, int y, int viewH, double max, double scroll) {
-        if (max <= 0) return;
+        if (max <= 0 || viewH <= 8) return;
         int thumbH = Math.max(24, (int) (viewH * (viewH / (viewH + max))));
-        int thumbY = y + (int) ((viewH - thumbH) * (scroll / max));
-        roundRect(c, x, thumbY, 3, thumbH, 1, withAlpha(0xFFFFFF, 0x28));
+        int thumbY = y + (int) Math.round((viewH - thumbH) * Math.max(0, Math.min(1, scroll / max)));
+        String key = "scrollbar@" + x + "," + y;
+        Double last = SCROLL_LAST.put(key, scroll);
+        boolean moving = last != null && Math.abs(last - scroll) > 0.05;
+        float act = hoverProgress(key, moving || (last == null));
+        roundRect(c, x, y, 3, viewH, 1, withAlpha(0xFFFFFF, 0x0E));
+        int col = lerpColor(withAlpha(0xFFFFFF, 0x34), withAlpha(accent(), 0xD0), act);
+        roundRect(c, x, thumbY, 3, thumbH, 1, col);
     }
+
+    private static final Map<String, Double> SCROLL_LAST = new java.util.HashMap<>();
 
     // ---------- widgets ----------
     /** 28x14 animated switch (p = 0..1). Soft track that glows when on, white knob with a faint halo. */

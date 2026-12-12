@@ -79,7 +79,7 @@ public class FavoritesScreen extends Screen {
             if (ry + ROW < listTop() || ry > listTop() + listH()) continue;
             int rx = pX + 12, rw = pW - 24;
             float hover = Draw.hoverProgress("favorites-row-" + i, Draw.hit(mx, my, rx, ry, rw, ROW - 3));
-            Draw.panel(ctx, rx, ry, rw, ROW - 3, 6, Draw.lerpColor(Draw.card(), Draw.cardHover(), hover), Draw.lerpColor(Draw.border(), Draw.accent(), hover * 0.45f));
+            MenuKit.card(ctx, "fav" + i, rx, ry, rw, ROW - 3, Draw.hit(mx, my, rx, ry, rw, ROW - 3), false, 1f);
             boolean fav = QuickServersModule.isFavorite(f.address);
             Draw.text(ctx, tr, "\u2605", rx + 8, ry + 7, fav ? 0xFFFFD83A : Draw.DIM2, false);
             Draw.text(ctx, tr, Draw.trim(tr, f.name, rw - 190), rx + 22, ry + 7, Draw.TEXT, false);

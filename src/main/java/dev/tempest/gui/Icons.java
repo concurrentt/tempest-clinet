@@ -25,6 +25,11 @@ public final class Icons {
     static {
         for (int i = 0; i < NAMES.length; i++) INDEX.put(NAMES[i], i);
         String[][] m = {
+                {"auto_trade", "swap"}, {"better_water", "bucket"}, {"enemy_armor", "chestplate"}, {"fight_recap", "list"},
+                {"hit_particles", "fireflies"}, {"item_counter", "backpack"}, {"jump_reset", "runner"}, {"mace_effects", "bolt"},
+                {"replay_mod", "film_camera"}, {"target_ring", "crosshair"}, {"view_model", "hotbar"}, {"weather_fx", "snowflake"},
+                {"pickup_feed", "backpack"}, {"hurt_color", "palette"}, {"break_ring", "aperture"}, {"lag_meter", "signal"},
+                {"durability", "gauge"},
                 {"fps", "gauge"}, {"cps", "mouse"}, {"keystrokes", "keyboard"}, {"reach", "ruler"},
                 {"combo", "bolt"}, {"target_health", "heart"}, {"potions", "potion"}, {"appleskin", "apple"},
                 {"armor_hud", "chestplate"}, {"cooldowns", "hourglass"}, {"shield_status", "shield"},

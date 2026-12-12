@@ -57,6 +57,8 @@ public final class ClipViewer {
     private enum State { IDLE, CREATING, BUILDING, ARRIVING, WATCHING }
 
     private static final String LEVEL = "tempest_clip";
+    /** The viewer world's name (the block-tick freeze only applies to a world with this name). */
+    public static final String WORLD_NAME = "Tempest Clip";
     private static final int BATCH = 25_000;
 
     private static volatile State state = State.IDLE;
@@ -101,9 +103,12 @@ public final class ClipViewer {
             rules.setValue(GameRules.DO_MOB_SPAWNING, false, null);
             rules.setValue(GameRules.DO_TILE_DROPS, false, null);
             rules.setValue(GameRules.ANNOUNCE_ADVANCEMENTS, false, null);
-            LevelInfo info = new LevelInfo("Tempest Clip", GameMode.SPECTATOR, false, Difficulty.PEACEFUL, true, rules, data);
+            LevelInfo info = new LevelInfo(WORLD_NAME, GameMode.SPECTATOR, false, Difficulty.PEACEFUL, true, rules, data);
             state = State.CREATING;
-            new IntegratedServerLoader(c, storage).createAndStart(LEVEL, info, new GeneratorOptions(0L, false, false),
+            // a new folder name each time: if Windows still had the last viewer world locked when it was deleted,
+            // its leftover blocks can never show up in this clip
+            String level = LEVEL + "_" + Long.toString(System.currentTimeMillis(), 36);
+            new IntegratedServerLoader(c, storage).createAndStart(level, info, new GeneratorOptions(0L, false, false),
                     ClipViewer::emptyWorld, new ReplayLibraryScreen(new TitleScreen()));
         } catch (Throwable t) {
             state = State.IDLE;

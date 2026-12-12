@@ -41,7 +41,7 @@ public final class MenuSky {
             float time = (float) (secs * (m == null ? 1.0 : Math.max(0.2, m.speed.get())) % 3600.0);
             int scene = m == null ? 3 : m.sceneIndex();
             int stars = m == null ? 4 : MathHelper.clamp((int) Math.round(m.stars.get() * 4), 0, 7);
-            int code = scene | 64 | (stars << 7);
+            int code = scene | 64 | (stars << 7) | (m != null && m.quality.is("Performance") ? 1024 : 0);
             // Dynamic: a whole day every 4 minutes, starting at golden hour; Clear Day: late morning
             float angle = scene == 0 ? (float) ((0.2 + secs / 240.0) % 1.0) : scene == 1 ? 0.08f : 0.0f;
             angle = MathHelper.clamp(angle, 0f, 0.9999f);

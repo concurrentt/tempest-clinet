@@ -106,7 +106,7 @@ public final class ConfigManager {
         String n = clean(name);
         if (n.isEmpty()) return "Give the config a name";
         try {
-            Files.writeString(file(n), GSON.toJson(snapshot(n)));
+            SafeFiles.writeString(file(n), GSON.toJson(snapshot(n)));
             setActive(n);
             return "Saved \"" + n + "\"";
         } catch (Exception e) {
@@ -134,7 +134,7 @@ public final class ConfigManager {
             try {
                 Data d = GSON.fromJson(Files.readString(file(from)), Data.class);
                 d.name = n;
-                Files.writeString(file(n), GSON.toJson(d));
+                SafeFiles.writeString(file(n), GSON.toJson(d));
                 if (clean(from).equalsIgnoreCase(active())) setActive(n);
                 return "Renamed to \"" + n + "\"";
             } catch (Exception e) { return "Couldn't rename: " + e.getMessage(); }
@@ -143,7 +143,7 @@ public final class ConfigManager {
         try {
             Data d = GSON.fromJson(Files.readString(file(from)), Data.class);
             d.name = n;
-            Files.writeString(file(n), GSON.toJson(d));
+            SafeFiles.writeString(file(n), GSON.toJson(d));
             Files.deleteIfExists(file(from));
             if (clean(from).equalsIgnoreCase(active())) setActive(n);
             return "Renamed to \"" + n + "\"";
@@ -182,7 +182,7 @@ public final class ConfigManager {
             String n = base;
             for (int i = 2; exists(n); i++) n = clean(base + " " + i);
             d.name = n;
-            Files.writeString(file(n), GSON.toJson(d));
+            SafeFiles.writeString(file(n), GSON.toJson(d));
             return "Imported \"" + n + "\" - press Load to use it";
         } catch (Exception e) {
             return "The clipboard doesn't hold a Tempest config";
@@ -206,7 +206,7 @@ public final class ConfigManager {
                 String n = "Profile " + i;
                 if (!exists(n)) {
                     Data d = GSON.fromJson(Files.readString(old), Data.class);
-                    if (d != null) { d.name = n; Files.writeString(file(n), GSON.toJson(d)); }
+                    if (d != null) { d.name = n; SafeFiles.writeString(file(n), GSON.toJson(d)); }
                 }
                 Files.move(old, cfg.resolve("tempest-profile-" + i + ".json.migrated"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             } catch (Exception ignored) { }

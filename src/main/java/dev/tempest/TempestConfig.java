@@ -5,8 +5,10 @@ import com.google.gson.GsonBuilder;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import dev.tempest.util.FavoriteServer;
 import dev.tempest.util.Waypoint;
 
@@ -18,6 +20,8 @@ import java.util.Map;
 public class TempestConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path PATH = FabricLoader.getInstance().getConfigDir().resolve("tempest.json");
+    /** The last config that read back fine - used if tempest.json is ever damaged (e.g. the PC lost power mid-save). */
+    private static final Path BACKUP = PATH.resolveSibling("tempest.json.bak");
     private static TempestConfig instance = new TempestConfig();
 
     /** module id -> enabled */
@@ -77,9 +81,15 @@ public class TempestConfig {
     public static void touch() { generation++; }
 
     public static void load() {
-        if (Files.exists(PATH)) {
+        if (Files.exists(PATH) || Files.exists(BACKUP)) {
             try {
-                TempestConfig c = GSON.fromJson(Files.readString(PATH), TempestConfig.class);
+                TempestConfig c = read(PATH);
+                if (c == null) {
+                    // damaged or empty: keep a copy of it for the record, and use the last good one
+                    try { if (Files.exists(PATH)) Files.copy(PATH, PATH.resolveSibling("tempest.json.broken"), StandardCopyOption.REPLACE_EXISTING); } catch (IOException ignored) { }
+                    c = read(BACKUP);
+                    if (c != null) System.err.println("[Tempest] tempest.json was damaged - loaded the backup (tempest.json.bak) instead");
+                }
                 if (c != null) {
                     if (c.enabled == null) c.enabled = new LinkedHashMap<>();
                     if (c.settings == null) c.settings = new LinkedHashMap<>();
@@ -90,6 +100,8 @@ public class TempestConfig {
                     if (c.favoriteMods == null) c.favoriteMods = new ArrayList<>();
                     if (c.playtimeServers == null) c.playtimeServers = new LinkedHashMap<>();
                     if (c.chatFilters == null) c.chatFilters = new ArrayList<>();
+                    if (c.chatMacros == null) c.chatMacros = new ArrayList<>();
+                    if (c.serverConfigs == null) c.serverConfigs = new LinkedHashMap<>();
 
                     // Preserve the old View Model custom-FOV settings after moving FOV into QOL.
                     String oldCustomFov = c.settings.get("view_model.custom_fov");
@@ -106,9 +118,34 @@ public class TempestConfig {
         }
     }
 
-    public static void save() {
+    /** Reads a config file; null if it's missing, empty or damaged. */
+    private static TempestConfig read(Path p) {
         try {
-            Files.writeString(PATH, GSON.toJson(instance));
+            if (!Files.exists(p)) return null;
+            String text = Files.readString(p, StandardCharsets.UTF_8);
+            if (text.isBlank()) return null;
+            return GSON.fromJson(text, TempestConfig.class);
+        } catch (Exception e) {
+            System.err.println("[Tempest] Could not read " + p.getFileName() + ": " + e);
+            return null;
+        }
+    }
+
+    /**
+     * Saves safely: written to a temporary file first and then swapped in, so a crash or power cut in the middle can
+     * never leave a half-written tempest.json (which used to mean losing every setting). The previous good file is
+     * kept as tempest.json.bak.
+     */
+    public static synchronized void save() {
+        try {
+            Path tmp = PATH.resolveSibling("tempest.json.tmp");
+            Files.writeString(tmp, GSON.toJson(instance), StandardCharsets.UTF_8);
+            if (Files.exists(PATH) && Files.size(PATH) > 2) Files.copy(PATH, BACKUP, StandardCopyOption.REPLACE_EXISTING);
+            try {
+                Files.move(tmp, PATH, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException atomicFailed) {
+                Files.move(tmp, PATH, StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException e) {
             System.err.println("[Tempest] Could not save config: " + e);
         }

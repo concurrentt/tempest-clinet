@@ -71,9 +71,11 @@ public class HudEditorScreen extends Screen {
             m.render(ctx, true);
             boolean sel = m == dragged || (dragged == null && m == selected);
             boolean hv = m == hovered;
+            float hp = Draw.hoverProgress("hudedit:" + m.getId(), sel || hv);
+            if (hp > 0.02f) Draw.roundRect(ctx, m.x - 3, m.y - 3, m.sw + 6, m.sh + 6, 5, Draw.withAlpha(Draw.accent(), Math.round((sel ? 0x26 : 0x16) * hp)));
             if (sel || hv) {
                 int col = sel ? Draw.accent() : Draw.withAlpha(Draw.accent(), 0x99);
-                Draw.outline(ctx, m.x - 2, m.y - 2, m.sw + 4, m.sh + 4, col);
+                Draw.ring(ctx, m.x - 2, m.y - 2, m.sw + 4, m.sh + 4, 4, col);
                 if (sel) {
                     int[][] corners = {{m.x - 3, m.y - 3}, {m.x + m.sw, m.y - 3}, {m.x - 3, m.y + m.sh}, {m.x + m.sw, m.y + m.sh}};
                     for (int[] c : corners) { ctx.fill(c[0] - 1, c[1] - 1, c[0] + 5, c[1] + 5, Draw.accent()); ctx.fill(c[0], c[1], c[0] + 4, c[1] + 4, 0xFFFFFFFF); }
@@ -84,7 +86,7 @@ public class HudEditorScreen extends Screen {
                 Draw.roundRect(ctx, m.x - 2, ty, tw, 14, 5, Draw.accent());
                 Draw.text(ctx, tr, tag, m.x + 4, ty + 3, 0xFFFFFFFF, false);
             } else {
-                Draw.outline(ctx, m.x - 1, m.y - 1, m.sw + 2, m.sh + 2, 0x30FFFFFF);
+                Draw.ring(ctx, m.x - 1, m.y - 1, m.sw + 2, m.sh + 2, 3, 0x30FFFFFF);
             }
         }
 

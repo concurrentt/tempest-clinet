@@ -1,5 +1,6 @@
 package dev.tempest.modules;
 
+import dev.tempest.util.SafeFiles;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
@@ -139,7 +140,7 @@ public final class FakeChunksModule extends Module {
         p.addProperty("radius", r);
         p.addProperty("index", index);
         all.add(key, p);
-        try { Files.writeString(file(), GSON.toJson(all), StandardCharsets.UTF_8); } catch (Exception ignored) { }
+        try { SafeFiles.writeString(file(), GSON.toJson(all), StandardCharsets.UTF_8); } catch (Exception ignored) { }
     }
 
     // ------------------------------------------------------------------ the background worker

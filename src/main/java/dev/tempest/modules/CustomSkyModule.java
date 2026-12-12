@@ -19,8 +19,8 @@ import org.joml.Vector4f;
 /**
  * Custom Sky: the sky is painted by a shader on the GPU (render/ShaderSky + shaders/core/shader_sky) - Dynamic
  * (real sky that follows the time of day: blue day, clouds, golden sunsets, starry nights with the Milky Way and
- * moon), Clear Day, Golden Sunset, Deep Space, Northern Lights, Galaxy, Nebula, Black Hole, Blood Moon and
- * Synthwave. All animated, sharp at any resolution. If a PC can't build the shader, the old picture sky is used.
+ * moon), Clear Day, Golden Sunset, Deep Space, Northern Lights, Galaxy, Nebula, Black Hole, Total Eclipse
+ * and Ringed Planet. All animated, sharp at any resolution. If a PC can't build the shader, the old picture sky is used.
  */
 public class CustomSkyModule extends Module {
     public final ModeSetting scene = add(new ModeSetting("scene", "Scene", "Dynamic", ShaderSky.NAMES));
@@ -34,11 +34,14 @@ public class CustomSkyModule extends Module {
     public final ModeSetting showAt = add(new ModeSetting("show_at", "Show", "Always", "Always", "Night Only"));
     public final BoolSetting hideClouds = add(new BoolSetting("hide_clouds", "Hide Minecraft Clouds", true));
     public final NumberSetting horizon = add(new NumberSetting("horizon", "Fog Matches Sky", 0.85, 0, 1, 0.05));
+    /** Performance: fewer cloud / star / air layers in the shader - for slower graphics cards. */
+    public final ModeSetting quality = add(new ModeSetting("quality", "Quality", "High", "High", "Performance"));
 
     public CustomSkyModule() {
         super("custom_sky", "Custom Sky", "Shader skies: real day/night sky, auroras, galaxies, nebulae, a black hole and more.",
                 Category.VISUALS, false);
-        keyHint = "Click Scene to cycle the skies, or bind Next Sky Key to switch in game. Dynamic follows the time of day.";
+        keyHint = "Click Scene to cycle the skies, or bind Next Sky Key to switch in game. Dynamic follows the time of day. "
+                + "Quality: Performance if the sky costs you FPS.";
     }
 
     @Override

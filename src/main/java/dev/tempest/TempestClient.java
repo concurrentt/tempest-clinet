@@ -93,12 +93,19 @@ public class TempestClient implements ClientModInitializer {
             SmoothHotbarModule.render(ctx, tickCounter.getTickProgress(false));
             TotemPopModule.track(tickCounter.getTickProgress(false));
             for (HudModule m : ModuleManager.huds()) {
-                if (m.isEnabled()) m.render(ctx, false);
+                if (!m.isEnabled()) continue;
+                try {
+                    m.render(ctx, false);
+                } catch (Throwable t) {
+                    ModuleManager.failed(m, t, "drawing");
+                }
             }
             WaypointsModule wp = ModuleManager.get(WaypointsModule.class);
             if (wp != null && wp.isEnabled()) wp.render(ctx);
             dev.tempest.modules.ArmorAlertModule.render(ctx);
             dev.tempest.modules.EnemyArmorModule.render(ctx, tickCounter.getTickProgress(false));
+            try { dev.tempest.modules.DurabilityModule.render(ctx); } catch (Throwable ignored) { }
+            try { dev.tempest.modules.BreakRingModule.render(ctx); } catch (Throwable ignored) { }
         });
 
         ItemTooltipCallback.EVENT.register((stack, tooltipContext, tooltipType, lines) -> {

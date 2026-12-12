@@ -323,17 +323,17 @@ public final class TempestNet {
         for (UUID id : ask) { arr.add(id.toString()); ASKED.put(id, now); }
         body.add("uuids", arr);
         post("/v1/lookup", body, true).thenAccept(r -> {
-            if (r == null || !r.has("tempest")) return;
+            if (r == null || !r.has("tempest") || !r.get("tempest").isJsonArray()) return;
             long t = System.currentTimeMillis();
             for (UUID id : ask) { TEMPEST.remove(id); RemoteCosmetics.forget(id); }
             for (var e : r.getAsJsonArray("tempest")) {
-                try { TEMPEST.put(UUID.fromString(e.getAsString()), t); } catch (IllegalArgumentException ignored) { }
+                try { TEMPEST.put(UUID.fromString(e.getAsString()), t); } catch (RuntimeException ignored) { }   // one bad entry skips only itself
             }
             if (r.has("cosmetics") && r.get("cosmetics").isJsonObject()) {
                 for (var e : r.getAsJsonObject("cosmetics").entrySet()) {
                     try {
                         if (e.getValue().isJsonObject()) RemoteCosmetics.put(UUID.fromString(e.getKey()), e.getValue().getAsJsonObject());
-                    } catch (IllegalArgumentException ignored) { }
+                    } catch (RuntimeException ignored) { }
                 }
             }
         });

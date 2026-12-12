@@ -38,7 +38,7 @@ float n2(vec2 x) {
 
 float fbm2(vec2 p) {
     float s = 0.0, a = 0.5;
-    for (int i = 0; i < 5; i++) { s += a * n2(p); p = p * 2.03 + vec2(3.1, 1.7); a *= 0.5; }
+    for (int i = 0; i < 4; i++) { s += a * n2(p); p = p * 2.03 + vec2(3.1, 1.7); a *= 0.5; }
     return s;
 }
 

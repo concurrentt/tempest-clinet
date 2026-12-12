@@ -14,6 +14,7 @@ in vec4 vExtra;
 
 out vec4 fragColor;
 
+#moj_import <tempest:sky_atmo.glsl>
 #moj_import <tempest:sky_common.glsl>
 
 void main() {

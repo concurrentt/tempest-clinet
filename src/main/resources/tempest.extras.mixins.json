@@ -59,7 +59,18 @@
     "ClipRenderMixin",
     "ClipTickCounterMixin",
     "WorldFxMixin",
-    "CapeFxMixin"
+    "CapeFxMixin",
+    "PickupFeedMixin",
+    "OverlayTextureAccessor",
+    "BreakProgressAccessor",
+    "VanillaTextFieldStyleMixin",
+    "PauseCardMixin",
+    "VanillaScrollbarStyleMixin",
+    "VanillaListSelectStyleMixin",
+    "VanillaTabStyleMixin",
+    "VanillaCheckboxStyleMixin",
+    "VanillaTooltipStyleMixin",
+    "VanillaListEdgeStyleMixin"
   ],
   "injectors": {
     "defaultRequire": 0

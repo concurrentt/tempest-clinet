@@ -58,7 +58,7 @@ public final class ProfileManager {
 
     public static void save(String slot) {
         try {
-            Files.writeString(file(slot), snapshot());
+            SafeFiles.writeString(file(slot), snapshot());
             Chat.info("Saved profile " + slot + ".");
         } catch (Exception e) {
             Chat.info("Could not save profile: " + e.getMessage());

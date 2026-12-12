@@ -2,6 +2,7 @@ package dev.tempest.replay;
 
 import dev.tempest.gui.Draw;
 import dev.tempest.gui.Icons;
+import dev.tempest.gui.MenuKit;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
@@ -61,7 +62,8 @@ public class ReplayScreen extends Screen {
 
         // ---- bottom bar
         int bx = barX(), by = barY(), bw = barW(), cy = by + BAR_H / 2;
-        Draw.panel(ctx, bx, by, bw, BAR_H, 8, 0xD8141219, 0x30FFFFFF);
+        Draw.shadow(ctx, bx, by, bw, BAR_H, 10, 6);
+        Draw.glass(ctx, bx, by, bw, BAR_H, 10, 0xE0121319, 0x34FFFFFF);
         button(ctx, tr, backX(), cy, 28, "-5s", mx, my);
         // play / pause
         int px = playX();
@@ -106,23 +108,24 @@ public class ReplayScreen extends Screen {
         int pbx = pathX();
         boolean pOn = ReplayPlayer.pathOn();
         boolean pHv = Draw.hit(mx, my, pbx, cy - 9, 42, 18);
-        Draw.panel(ctx, pbx, cy - 9, 42, 18, 6, pOn ? (pHv ? 0xFF2E7DB8 : 0xE0245E8A) : (pHv ? 0xE02A2C38 : 0xC01A1B22), 0x30FFFFFF);
-        Draw.text(ctx, tr, "Path", pbx + 21 - Draw.textW(tr, "Path") / 2, cy - 4, ReplayPlayer.path().usable() ? 0xFFFFFFFF : 0x80FFFFFF, false);
+        if (pOn) Draw.roundRect(ctx, pbx - 1, cy - 10, 44, 20, 7, Draw.withAlpha(0x7DD3FC, 0x40));
+        MenuKit.flatButton(ctx, tr, "rp_path", pbx, cy - 9, 42, 18, null, "Path", pOn ? MenuKit.DARK : MenuKit.OUTLINE, pHv, ReplayPlayer.path().usable() || pOn, 1f);
         // make a video
         int vx = videoX();
         boolean vHv = Draw.hit(mx, my, vx, cy - 9, 50, 18);
-        Draw.panel(ctx, vx, cy - 9, 50, 18, 6, vHv ? 0xFF3FAE6A : 0xC02E7D4E, 0x40FFFFFF);
-        Draw.text(ctx, tr, "Video", vx + 25 - Draw.textW(tr, "Video") / 2, cy - 4, 0xFFFFFFFF, false);
+        MenuKit.flatButton(ctx, tr, "rp_video", vx, cy - 9, 50, 18, null, "Video", MenuKit.GREEN, vHv, true, 1f);
         // exit
         int ex = exitX();
         boolean eh = Draw.hit(mx, my, ex, cy - 9, 44, 18);
-        Draw.panel(ctx, ex, cy - 9, 44, 18, 6, eh ? 0xFFB84452 : 0xC0582630, 0x40FFFFFF);
+        float ep = Draw.hoverProgress("rp_exit", eh);
+        Draw.panel(ctx, ex, cy - 9, 44, 18, 6, Draw.lerpColor(0xC0582630, 0xFFB84452, ep), Draw.lerpColor(0x40FFFFFF, 0xA0FF8A95, ep));
         Draw.text(ctx, tr, "Exit", ex + 22 - Draw.textW(tr, "Exit") / 2, cy - 4, 0xFFFFFFFF, false);
 
         // ---- players (click to teleport the camera to them)
         List<Clip.Snap> ps = ReplayPlayer.players();
         int lx = 10, ly = 26, lh = 16 + Math.max(1, ps.size()) * ROW + 4;
-        Draw.panel(ctx, lx, ly, LIST_W, lh, 8, 0xD0141219, 0x30FFFFFF);
+        Draw.shadow(ctx, lx, ly, LIST_W, lh, 8, 5);
+        Draw.glass(ctx, lx, ly, LIST_W, lh, 8, 0xD8121319, 0x34FFFFFF);
         Draw.text(ctx, tr, Draw.bold("Teleport to"), lx + 7, ly + 5, 0xFFFFFFFF, false);
         if (ps.isEmpty()) Draw.text(ctx, tr, "No players", lx + 7, ly + 18, 0x80FFFFFF, false);
         for (int i = 0; i < ps.size(); i++) {

@@ -22,12 +22,12 @@ public abstract class WorldFxMixin {
             target = "Lnet/minecraft/client/render/BlockRenderLayerGroup;TRIPWIRE:Lnet/minecraft/client/render/BlockRenderLayerGroup;",
             opcode = Opcodes.GETSTATIC), require = 0)
     private void tempest$afterWater(CallbackInfo ci) {
-        WorldFx.afterTranslucent();
+        WorldFx.afterTranslucentMain();
     }
 
     @Inject(method = "renderTargetBlockOutline", at = @At("HEAD"), require = 0)
     private void tempest$afterWaterFallback(VertexConsumerProvider.Immediate immediate, MatrixStack matrices, boolean translucent,
                                             @Coerce Object state, CallbackInfo ci) {
-        if (translucent) WorldFx.afterTranslucent();
+        if (translucent) WorldFx.afterTranslucentFallback();
     }
 }

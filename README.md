@@ -1,3 +1,75 @@
+## 0.21.33
+
+- New main menu: a column of big buttons on the left (each with an icon and a short line under it - Multiplayer
+  shows how many servers you've saved), a "What's new" card and your profile on the right, a "Back to <server>" button
+  for the last server you played on, and Quit tucked under the buttons. Arrow keys / Tab and Enter work too. Small
+  windows keep the old centred layout.
+- New Singleplayer screen: world pictures, a big "Continue" card for the world you played last, game mode / cheats /
+  last played on each world, an edit button on hover, and New World / More... buttons along the bottom. Worlds that
+  need a warning first (open in another game, made in another version) go through Minecraft's own check.
+- New Multiplayer screen: server pictures, the server's own coloured message, signal bars and ping, a players-online
+  pill, and edit / star / delete / Join buttons when you hover a server. Arrow keys keep the picked server in view.
+- Restyled: the Clips list, the clip player's controls, vanilla buttons, sliders, text boxes, tick boxes, tooltips,
+  tabs (Create World), picked rows in lists (packs, languages...), the lines above and below lists, scrollbars
+  (Tempest ones light up while scrolling), pop-ups (soft shadows), the HUD editor (soft glow, rounded outlines), and
+  the list rows in Favourites, Waypoints, Configs, Friends, Social and Accounts now match. Tempest pop-ups show a line
+  for the time left.
+- Pause menu: a small card in the corner with the world or server you're on, the in-game day, FPS and ping (GUI &
+  Configs -> Pause Menu Info Card to turn it off).
+- Fixed: waypoints (and Enemy Armor) now line up in third person and with Zoom / Custom FOV / sprinting; Kill Effects
+  no longer plays twice when the chat names the player with a rank prefix; Target Health ignores armour stands and
+  invisible hologram mobs; a bad reply from the Tempest service can't stop other players' cosmetics loading.
+- New module - Pickup Feed: items you pick up slide in on the right ("+12 Oak Log"), the same item adds up, optional
+  total in your inventory, and XP.
+- New module - Hurt Colour: change the red flash when you or mobs get hit (your colour, theme colour or rainbow).
+- New module - Break Ring: a ring round the crosshair fills up as you mine a block, with an optional percent.
+- New module - Lag Meter: a small graph of the server's TPS and your ping, and "Server not responding" when it stalls.
+- New module - Durability Numbers: small numbers on your hotbar and offhand items (percent or uses left), blinking
+  when nearly broken.
+- Better Water fixed and redone: deeper, clearer water like a shader pack - moving ripples that reflect the sky (your
+  Custom Sky scene, so it picks up sunsets, auroras, eclipses...), more mirror-like at low angles, with a sun glint
+  and sparkles. It now always draws once a frame (before, it could stop after the first frame), and it works on
+  Fabulous graphics too (it used to be hidden under the game's water there - same fix for Target Ring, rain / snow
+  and mist over water).
+  - The water takes its biome's colour: deep blue oceans, teal warm seas, murky green swamps.
+  - Raindrops ripple the surface when it rains (and the reflections go grey and dull).
+  - Shore Foam (new setting, on): soft white foam along the edges where water meets land, washing in and out.
+- Custom Sky looks real now: the sky is worked out like real air (sunlight scattering), so noon is deep blue fading
+  to a pale horizon and sunsets glow orange and gold; clouds are lit by the sun (bright tops, dark bases, silver
+  edges); real star colours, a proper Milky Way with its dark dust lane; Northern Lights green with red tops; a
+  nebula in real gas colours; an Andromeda-like galaxy; a Gargantua-style black hole. Blood Moon and Synthwave are
+  gone - new: Total Eclipse (black moon, pearly corona, sunset glow all round the horizon, Venus) and Ringed Planet
+  (a ringed giant over a blue-hour sky).
+- Custom Sky - Quality setting: Performance uses fewer cloud, star and air layers in the shader, for slower graphics
+  cards. The sky also got cheaper in general: everything well below the horizon (normally hidden by the ground) is
+  now worked out in a few steps instead of drawing the whole scene there.
+- Custom Sky: when it rains the sky clouds over (instead of a clear sky behind a grey veil); the fog around sunrise
+  and sunset is warm orange to match; Clear Day's fog no longer turns night-blue at night; the Milky Way is a thin,
+  grainy band of countless stars with dark dust lanes instead of a smoky blob, and sits higher in the sky.
+- Better Water in the End reflects a dark sky instead of a blue daytime one.
+- Icons for every module that was missing one (in both icon styles).
+- Fixed: Fast Screens -> Skip World Loading did nothing in 1.21.11 (the screen it hooked was renamed). It now closes
+  the "Loading terrain" screen as soon as the chunk you're standing in has arrived.
+- Fixed: a lightning flash could leave the sky bright if you hid the HUD (F1) during it.
+- Fixed (Clips): the clip viewer gets a fresh world folder every time, so blocks from an earlier clip can never show
+  up; turning Clips off while the viewer is open now closes it; and the viewer's "no flowing water / falling sand"
+  freeze can never touch one of your own worlds.
+- Fixed (Clips): if the video encoder stopped on an error, Export to MP4 could hang the clip (or in the worst case the
+  game) waiting for it - it now stops cleanly and says why.
+- Safer: one module hitting an error no longer crashes the whole game - the error goes in the log, and a module that
+  keeps failing is switched off with a pop-up. Same for HUD elements.
+- Safer saving: your settings (tempest.json), saved configs, profiles and accounts are written to a temporary file and
+  then swapped in, so a crash or power cut mid-save can't wipe them. tempest.json also keeps a backup
+  (tempest.json.bak) that's used automatically if the main file is ever damaged.
+- Better Water and the ground mist step aside while an Iris shader pack is on (the pack draws its own water and fog).
+- Better Water tells you (once) if another mod has replaced the part of the world drawing it hooks into, instead of
+  silently showing nothing.
+- Ground mist no longer shows hard lines when you stand inside it.
+- If a PC can't run the shader sky, the picture sky now picks the closest picture for Galaxy, Ringed Planet and Total
+  Eclipse.
+- Faster: the sky, water, mist and cape / wing shaders do much less work per pixel (water reflections are worked
+  out per corner instead of per pixel, mist is half the layers with cheaper noise).
+
 ## 0.21.32
 
 - Better Water (new, Visuals): shimmering water like a shader pack - moving ripples that reflect the sky (your

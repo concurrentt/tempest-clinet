@@ -479,7 +479,7 @@ public class SocialScreen extends Screen {
         int h = ROW - 4;
         boolean over = Draw.hit(mx, my, x, ry, w, h) && my >= listTop() && my < listTop() + listH();
         float hv = anim("row" + tab + ":" + r.id(), over, 16f);
-        Draw.panel(ctx, x, ry, w, h, 8, Draw.lerpColor(Draw.card(), Draw.cardHover(), hv), Draw.lerpColor(Draw.border(), Draw.withAlpha(Draw.accent(), 0x90), hv));
+        MenuKit.card(ctx, "soc" + tab + ":" + r.id(), x, ry, w, h, over, false, 1f);
 
         String name = r.kind() == 4 && r.text() != null ? r.text() : Social.nameOf(r.id());
         boolean online = r.friend() != null && r.friend().online();

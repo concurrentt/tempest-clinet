@@ -52,24 +52,32 @@ public class TempestToast implements Toast {
     }
 
     @Override public int getWidth() { return W; }
+    private float left = 1f;
+
     @Override public int getHeight() { return H; }
     @Override public Visibility getVisibility() { return visibility; }
 
     @Override
     public void update(ToastManager manager, long time) {
-        visibility = time >= showMs * manager.getNotificationDisplayTimeMultiplier() ? Visibility.HIDE : Visibility.SHOW;
+        double total = showMs * manager.getNotificationDisplayTimeMultiplier();
+        visibility = time >= total ? Visibility.HIDE : Visibility.SHOW;
+        left = total <= 0 ? 0f : (float) Math.max(0, Math.min(1, 1 - time / total));
     }
 
     @Override
     public void draw(DrawContext ctx, TextRenderer tr, long time) {
-        Draw.panel(ctx, 0, 0, W, H, 8, 0xF0121318, Draw.withAlpha(accent, 0x90));
+        Draw.glass(ctx, 0, 0, W, H, 8, 0xF0121318, Draw.withAlpha(accent, 0x70));
         ctx.fill(1, 6, 3, H - 6, 0xFF000000 | accent);
+        // time left, as a thin line along the bottom
+        int lw = Math.round((W - 16) * left);
+        if (lw > 0) Draw.roundRect(ctx, 8, H - 3, lw, 2, 1, Draw.withAlpha(accent, 0xA0));
         int hx = 8, hy = 6, hs = 20;
         Identifier head = player != null ? PlayerHeads.get(player) : null;
         if (head != null) {
             Draw.roundRect(ctx, hx - 1, hy - 1, hs + 2, hs + 2, 5, 0xFF0C0D12);
             ctx.drawTexture(RenderPipelines.GUI_TEXTURED, head, hx, hy, 0f, 0f, hs, hs, 32, 32, 32, 32, 0xFFFFFFFF);
         } else {
+            Draw.roundRect(ctx, hx - 1, hy - 1, hs + 2, hs + 2, 6, Draw.withAlpha(accent, 0x38));
             Icons.draw(ctx, icon, hx + 2, hy + 2, 16, 0xFFFFFFFF);
         }
         int tx = hx + hs + 7, tw = W - tx - 6;

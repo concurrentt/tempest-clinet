@@ -47,6 +47,9 @@ public class ReconnectModule extends Module {
         if (System.currentTimeMillis() >= retryAt) { tries++; connect(c, lastServer); }
     }
 
+    /** The last server you were on this session (for the main menu's "Back to ..." button), or null. */
+    public static ServerInfo last() { return lastServer; }
+
     public static void remember(ServerInfo info) {
         if (info != null) lastServer = info;
         tries = 0;                                    // got in: stop counting

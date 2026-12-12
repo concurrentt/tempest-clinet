@@ -502,7 +502,8 @@ public class ClickGuiScreen extends Screen {
 
         if (sh >= 330) {
             int px = sx + 8, py = sy + sh - 46, pw = SIDE_W - 16;
-            Draw.panel(ctx, px, py, pw, 38, 8, Draw.card(), Draw.border());
+            Draw.shadow(ctx, px, py, pw, 38, 8, 6);
+            Draw.glass(ctx, px, py, pw, 38, 8, Draw.withAlpha(Draw.solid(), 0xF0), Draw.withAlpha(Draw.accent(), 0x60));
             drawPlayerHead(ctx, px + 7, py + 7, 24);
             Draw.circle(ctx, px + 29, py + 29, 3, Draw.solid());
             Draw.circle(ctx, px + 29, py + 29, 2, 0xFF2ECC71);
@@ -748,6 +749,7 @@ public class ClickGuiScreen extends Screen {
         int x = pkX(), y = pkY();
         Draw.shadow(ctx, x, y, PK_W, PK_H, 8, 10);
         Draw.shadow(ctx, x, y, PK_W, PK_H, 8, 8);
+        Draw.shadow(ctx, x, y, PK_W, PK_H, 9, 8);
         Draw.panel(ctx, x, y, PK_W, PK_H, 9, Draw.withAlpha(Draw.solid(), 0xF0), Draw.withAlpha(Draw.accent(), 0x70));
         Draw.text(ctx, tr, bold(picker.name), x + 12, y + 10, Draw.TEXT, false);
 
@@ -804,6 +806,7 @@ public class ClickGuiScreen extends Screen {
         suggestions = search.isFocused() ? dev.tempest.util.SearchQuery.suggest(search.getText(), searchFilters(), 6) : List.of();
         if (suggestions.isEmpty()) return;
         int x = searchX(), y = searchY() + 25, w = searchW();
+        Draw.shadow(ctx, x, y, w, suggestions.size() * 13 + 6, 6, 6);
         Draw.panel(ctx, x, y, w, suggestions.size() * 13 + 6, 6, Draw.solid(), Draw.withAlpha(Draw.accent(), 0x90));
         for (int i = 0; i < suggestions.size(); i++) {
             int ry = y + 3 + i * 13;

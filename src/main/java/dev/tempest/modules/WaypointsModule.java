@@ -58,25 +58,19 @@ public class WaypointsModule extends Module {
 
         String dim = c.world.getRegistryKey().getValue().toString();
         Vec3d eye = c.player.getEyePos();
-        double yaw = Math.toRadians(c.player.getYaw()), pitch = Math.toRadians(c.player.getPitch());
-        double fx = -Math.sin(yaw) * Math.cos(pitch), fy = -Math.sin(pitch), fz = Math.cos(yaw) * Math.cos(pitch);
-        double rx = -Math.cos(yaw), rz = -Math.sin(yaw);
-        double ux = -Math.sin(yaw) * Math.sin(pitch), uy = Math.cos(pitch), uz = Math.cos(yaw) * Math.sin(pitch);
-
+        // the real camera and FOV (third person, sprinting, Zoom and Custom FOV all move the markers correctly)
+        dev.tempest.util.Projection proj = dev.tempest.util.Projection.of(c, ctx, 1f);
         int W = ctx.getScaledWindowWidth(), H = ctx.getScaledWindowHeight();
-        double tv = Math.tan(Math.toRadians(c.options.getFov().getValue()) / 2.0);
-        double th = tv * W / (double) H;
         TextRenderer tr = c.textRenderer;
 
-        for (Waypoint wp : TempestConfig.get().waypoints) {
-            if (!dim.equals(wp.dim)) continue;
+        for (Waypoint wp : new java.util.ArrayList<>(TempestConfig.get().waypoints)) {
+            if (wp == null || !dim.equals(wp.dim)) continue;
             double dx = wp.x + 0.5 - eye.x, dy = wp.y + 0.5 - eye.y, dz = wp.z + 0.5 - eye.z;
             double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
             if (dist > maxDist.get()) continue;
-            double depth = dx * fx + dy * fy + dz * fz;
-            if (depth <= 0.1) continue;
-            int sx = (int) (W / 2.0 + (dx * rx + dz * rz) / depth / th * (W / 2.0));
-            int sy = (int) (H / 2.0 - (dx * ux + dy * uy + dz * uz) / depth / tv * (H / 2.0));
+            int[] sp = proj.project(new Vec3d(wp.x + 0.5, wp.y + 0.5, wp.z + 0.5));
+            if (sp == null) continue;
+            int sx = sp[0], sy = sp[1];
             if (sx < 4 || sx > W - 4 || sy < 4 || sy > H - 4) continue;
 
             int col = wp.color;
@@ -95,7 +89,7 @@ public class WaypointsModule extends Module {
             Draw.circle(ctx, sx, sy, 7, Draw.withAlpha(col, 0x28));
 
             String ds = String.format(Locale.ROOT, "%.0fm", dist);
-            String name = wp.name;
+            String name = wp.name == null ? "Waypoint" : wp.name;
             int nameW = Draw.textW(tr, name);
             int distW = distance.get() ? Draw.textW(tr, ds) : 0;
             int padX = 7;

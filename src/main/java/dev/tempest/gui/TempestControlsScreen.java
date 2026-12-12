@@ -290,6 +290,7 @@ public class TempestControlsScreen extends Screen {
         suggestions = search.isFocused() ? SearchQuery.suggest(search.getText(), filters(), 6) : List.of();
         if (suggestions.isEmpty()) return;
         int w = 200, h = suggestions.size() * 13 + 6;
+        Draw.shadow(ctx, x, y, w, h, 6, 6);
         Draw.panel(ctx, x, y, w, h, 6, Draw.solid(), Draw.withAlpha(Draw.accent(), 0x90));
         for (int i = 0; i < suggestions.size(); i++) {
             int ry = y + 3 + i * 13;

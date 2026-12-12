@@ -14,6 +14,9 @@ public class ModuleManager {
         register(new FpsModule());
         register(new CpsModule());
         register(new PingModule());
+        register(new LagMeterModule());
+        register(new PickupFeedModule());
+        register(new DurabilityModule());
         register(new KeystrokesModule());
         register(new CoordinatesModule());
         register(new PotionModule());
@@ -75,6 +78,8 @@ public class ModuleManager {
         register(new TargetRingModule());
         register(new BetterWaterModule());
         register(new WeatherFxModule());
+        register(new HurtColorModule());
+        register(new BreakRingModule());
         register(new ItemCounterModule());
         register(new JumpResetModule());
         register(new EnemyArmorModule());
@@ -147,6 +152,34 @@ public class ModuleManager {
     }
 
     public static void tick(MinecraftClient client) {
-        for (Module m : MODULES) if (m.isEnabled()) m.onTick(client);
+        for (Module m : MODULES) {
+            if (!m.isEnabled()) continue;
+            try {
+                m.onTick(client);
+            } catch (Throwable t) {
+                failed(m, t, "tick");
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ one module going wrong never crashes the game
+    private static final Map<Module, Integer> FAILS = new IdentityHashMap<>();
+
+    /**
+     * A module threw an error. The first one is written to the log (with where it happened); if it keeps happening the
+     * module is switched off with a pop-up, instead of the error crashing the whole game.
+     */
+    public static void failed(Module m, Throwable t, String where) {
+        int n = FAILS.merge(m, 1, Integer::sum);
+        if (n == 1) {
+            System.err.println("[Tempest] " + m.getName() + " hit an error (" + where + "): " + t);
+            t.printStackTrace();
+        }
+        if (n >= 100) {
+            FAILS.remove(m);
+            try { m.setEnabled(false); } catch (Throwable ignored) { }
+            dev.tempest.gui.TempestToast.showIcon("info", m.getName() + " turned off",
+                    "It kept hitting an error - see the log", 0xFF5C6C, 5000);
+        }
     }
 }

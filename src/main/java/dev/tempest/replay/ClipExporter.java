@@ -45,6 +45,8 @@ public final class ClipExporter {
     private static Thread worker;
     private static volatile String error;
     private static volatile boolean cancelled;
+    /** Capturing is over (the encoder finishes what's queued, then stops) - doesn't depend on the end marker fitting. */
+    private static volatile boolean ended;
     private static Path out;
     private static boolean finishing;
     private static String encoderName = "";
@@ -73,6 +75,7 @@ public final class ClipExporter {
         IN_FLIGHT.set(0);
         error = null;
         cancelled = false;
+        ended = false;
         finishing = false;
         clock = 0f;
         frameIsNew = true;
@@ -107,12 +110,15 @@ public final class ClipExporter {
         active = false;
         finishing = true;
         ReplayPlayer.endExport();
-        try { if (queue != null) queue.put(new int[0]); } catch (InterruptedException ignored) { }   // end marker
+        ended = true;
+        if (queue != null) queue.offer(new int[0]);          // end marker (never blocks the game)
     }
 
     // ---------------------------------------------------------------- the game's clock (RenderTickCounter mixin)
     /** How many ticks to run this frame (and where between ticks to draw), while exporting. */
     public static int ticksThisFrame() {
+        // the encoder stopped on an error (it already said so): stop exporting instead of waiting for it forever
+        if (active && worker != null && !worker.isAlive()) { cancel(); return 0; }
         if (IN_FLIGHT.get() + (queue == null ? 0 : queue.size()) >= MAX_PENDING) {   // encoder is behind: wait
             frameIsNew = false;
             lastStep = 0f;
@@ -150,7 +156,7 @@ public final class ClipExporter {
             ScreenshotRecorder.takeScreenshot(c.getFramebuffer(), img -> {
                 try {
                     int[] px = scale(img, w, h);
-                    if (!cancelled) queue.put(px);
+                    if (!cancelled && !queue.offer(px)) error = "the video encoder fell behind";
                 } catch (Throwable t) {
                     error = String.valueOf(t.getMessage());
                 } finally {
@@ -192,7 +198,7 @@ public final class ClipExporter {
         try {
             while (true) {
                 int[] px = queue.poll(250, TimeUnit.MILLISECONDS);
-                if (px == null) { if (cancelled && !active) break; continue; }
+                if (px == null) { if (ended || (cancelled && !active)) break; continue; }
                 if (px.length == 0) break;                                  // end marker
                 if (cancelled) continue;
                 sink.frame(px, outW, outH);

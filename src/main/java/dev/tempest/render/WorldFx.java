@@ -8,6 +8,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BuiltBuffer;
+import net.minecraft.client.render.OutputTarget;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderSetup;
 import net.minecraft.client.render.Tessellator;
@@ -34,7 +35,21 @@ public final class WorldFx {
     private static final Map<Kind, Boolean> CHECKED = new HashMap<>();
     private static long lastFrame = -1;
     private static long frame;
+    private static boolean mainHookSeen;
     public static final long T0 = System.nanoTime();
+
+    /**
+     * Where the effects are drawn: with Fabulous graphics the game keeps its water and glass in a separate picture that
+     * is laid over everything at the end, so ours go into that same picture - otherwise the game's water would cover
+     * them (Better Water itself, and e.g. a Target Ring or rain over a lake). On Fast / Fancy that picture doesn't exist
+     * and this is just the normal screen.
+     */
+    private static final OutputTarget TRANSLUCENT_TARGET = new OutputTarget("tempest_translucent", () -> {
+        MinecraftClient c = MinecraftClient.getInstance();
+        net.minecraft.client.gl.Framebuffer f = null;
+        try { if (c.worldRenderer != null) f = c.worldRenderer.getTranslucentFramebuffer(); } catch (Throwable ignored) { }
+        return f != null ? f : c.getFramebuffer();
+    });
 
     private WorldFx() { }
 
@@ -49,9 +64,10 @@ public final class WorldFx {
         BlendFunction blend = switch (k) { case RING -> BlendFunction.ADDITIVE; case WEATHER -> BlendFunction.LIGHTNING; default -> BlendFunction.TRANSLUCENT; };
         return RenderPipelines.register(RenderPipeline.builder(RenderPipelines.TRANSFORMS_PROJECTION_FOG_SNIPPET)
                 .withLocation(Identifier.of("tempest", "pipeline/" + frag))
-                .withVertexShader(Identifier.of("tempest", "core/fx_world"))
+                .withVertexShader(Identifier.of("tempest", k == Kind.WATER ? "core/fx_water" : "core/fx_world"))
                 .withFragmentShader(Identifier.of("tempest", "core/" + frag))
-                .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR_LIGHT, VertexFormat.DrawMode.QUADS)
+                .withVertexFormat(k == Kind.WATER ? VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL
+                        : VertexFormats.POSITION_TEXTURE_COLOR_LIGHT, VertexFormat.DrawMode.QUADS)
                 .withBlend(blend)
                 .withDepthWrite(false)
                 .withCull(false)
@@ -66,7 +82,9 @@ public final class WorldFx {
             if (l == null) {
                 RenderPipeline p = build(k);
                 PIPES.put(k, p);
-                l = RenderLayer.of("tempest_" + k.name().toLowerCase(), RenderSetup.builder(p).build());
+                RenderSetup.Builder setup = RenderSetup.builder(p);
+                setup.outputTarget(TRANSLUCENT_TARGET);
+                l = RenderLayer.of("tempest_" + k.name().toLowerCase(), setup.build());
                 LAYERS.put(k, l);
             }
             if (!Boolean.TRUE.equals(CHECKED.get(k))) {
@@ -89,6 +107,11 @@ public final class WorldFx {
         return Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR_LIGHT);
     }
 
+    /** Better Water has more to send per corner (its biome colour, rain), so it uses the bigger entity format. */
+    public static BufferBuilder beginWater() {
+        return Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL);
+    }
+
     public static void draw(Kind k, BufferBuilder b) {
         BuiltBuffer built = b.endNullable();
         RenderLayer l = layer(k);
@@ -105,14 +128,32 @@ public final class WorldFx {
     }
 
     // ------------------------------------------------------------------ once a frame, after water / glass
-    public static void afterTranslucent() {
-        if (lastFrame == frame) return;           // drawn already this frame (two hooks, whichever comes first)
+    /** From the main spot (right after the game's water and glass). */
+    public static void afterTranslucentMain() {
+        mainHookSeen = true;
+        afterTranslucent();
+    }
+
+    /** From the backup spot: only used if the main one never runs (another mod changed that code). */
+    public static void afterTranslucentFallback() {
+        if (!mainHookSeen) afterTranslucent();
+    }
+
+    private static long lastDrawMs;
+
+    /** When the effects were last drawn (0 = never) - lets Better Water tell you if another mod blocks the hook. */
+    public static long lastDrawMs() { return lastDrawMs; }
+
+    private static void afterTranslucent() {
+        if (lastFrame == frame && frame != 0) return;     // drawn already this frame
         lastFrame = frame;
+        lastDrawMs = System.currentTimeMillis();
         MinecraftClient c = MinecraftClient.getInstance();
         if (c.world == null || c.player == null || c.gameRenderer == null) return;
         float td = c.getRenderTickCounter().getTickProgress(false);
-        try { dev.tempest.modules.BetterWaterModule.render(c, td); } catch (Throwable t) { broken(Kind.WATER, String.valueOf(t)); }
-        try { dev.tempest.modules.WeatherFxModule.render(c, td); } catch (Throwable t) { broken(Kind.WEATHER, String.valueOf(t)); }
+        boolean pack = dev.tempest.util.ShaderPacks.inUse();     // a shader pack has its own water and fog
+        if (!pack) try { dev.tempest.modules.BetterWaterModule.render(c, td); } catch (Throwable t) { broken(Kind.WATER, String.valueOf(t)); }
+        try { dev.tempest.modules.WeatherFxModule.render(c, td, !pack); } catch (Throwable t) { broken(Kind.WEATHER, String.valueOf(t)); }
         try { dev.tempest.modules.TargetRingModule.render(c, td); } catch (Throwable t) { broken(Kind.RING, String.valueOf(t)); }
     }
 }

@@ -88,7 +88,14 @@ public final class SkyScenes {
     }
 
     public static Scene byName(String name) {
-        for (Scene s : SCENES) if (s.name.equals(name)) return s;
+        // shader scene names -> the closest picture (the picture sky is only used if the shader can't run)
+        String n = switch (name) {
+            case "Galaxy" -> "Galaxy Core";
+            case "Ringed Planet" -> "Ringed Giant";
+            case "Total Eclipse" -> "Blood Moon";
+            default -> name;
+        };
+        for (Scene s : SCENES) if (s.name.equals(n)) return s;
         return SCENES.get(0);
     }
 

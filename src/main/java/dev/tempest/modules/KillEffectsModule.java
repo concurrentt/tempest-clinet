@@ -125,14 +125,16 @@ public final class KillEffectsModule extends Module {
     public static void onKill(Entity victim, String key) {
         KillEffectsModule m = on();
         if (m == null) return;
+        MinecraftClient c = MinecraftClient.getInstance();
+        if (victim == null || c.player == null || victim.squaredDistanceTo(c.player) > 128 * 128) return;
+        // keyed by the victim itself: the chat line can name them with a rank / team prefix ("[VIP] Steve")
+        // while the death packet gives the plain name, and both must count as the same kill
         long now = System.currentTimeMillis();
-        String k = key != null ? key.toLowerCase() : victim != null ? victim.getUuidAsString() : "?";
+        String k = victim.getUuidAsString();
         Long last = RECENT.get(k);
         if (last != null && now - last < 3000) return;
         RECENT.put(k, now);
         if (RECENT.size() > 64) RECENT.clear();
-        MinecraftClient c = MinecraftClient.getInstance();
-        if (victim == null || c.player == null || victim.squaredDistanceTo(c.player) > 128 * 128) return;
         start(victim.getEntityPos(), victim.getHeight());
     }
 

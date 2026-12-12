@@ -23,6 +23,7 @@ public class ClientSettingsModule extends Module {
     public final BoolSetting worldLoading = add(new BoolSetting("world_loading", "Tempest Loading Screen", true));
     public final BoolSetting customMenu = add(new BoolSetting("custom_menu", "Custom Main Menu", true));
     public final BoolSetting styledWidgets = add(new BoolSetting("styled_widgets", "Tempest Style Buttons & Options", true));
+    public final BoolSetting pauseCard = add(new BoolSetting("pause_card", "Pause Menu Info Card", true));
     public final BoolSetting checkUpdates = add(new BoolSetting("check_updates", "Check For Updates", true));
 
     public ClientSettingsModule() {
@@ -66,7 +67,12 @@ public class ClientSettingsModule extends Module {
         return m == null || m.customMenu.get();
     }
 
-    /** Vanilla buttons, sliders and menu backgrounds (Options, Video Settings, Pause ...) drawn in the Tempest style. */
+    /** Vanilla buttons, sliders, text boxes, tick boxes, tabs, list rows and scrollbars drawn in the Tempest style. */
+    public static boolean pauseCardOn() {
+        ClientSettingsModule m = dev.tempest.module.ModuleManager.get(ClientSettingsModule.class);
+        return m == null || m.pauseCard.get();
+    }
+
     public static boolean styledWidgetsOn() {
         ClientSettingsModule m = ModuleManager.get(ClientSettingsModule.class);
         return m == null || m.styledWidgets.get();

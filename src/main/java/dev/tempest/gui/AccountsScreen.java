@@ -137,10 +137,7 @@ public class AccountsScreen extends Screen {
             if (ry + ROW_H < ly || ry > ly + lh) continue;
             boolean active = r.id().equals(cur);
             boolean hv = Draw.hit(mx, my, x + 12, ry, w - 24, ROW_H - 4) && my >= ly && my < ly + lh;
-            float p = Draw.hoverProgress("acc_row" + r.id(), hv);
-            Draw.panel(ctx, x + 12, ry, w - 24, ROW_H - 4, 6,
-                    active ? Draw.withAlpha(Draw.lerpColor(0xFF1C1F2A, Draw.accent(), 0.16f), 0xE0) : Draw.lerpColor(0xA01A1C24, 0xD0262935, p),
-                    active ? Draw.withAlpha(Draw.accent(), 0xB0) : Draw.lerpColor(0x26FFFFFF, 0x60FFFFFF, p));
+            MenuKit.card(ctx, "acc" + r.id(), x + 12, ry, w - 24, ROW_H - 4, hv, active, 1f);
             Identifier head = PlayerHeads.get(r.id());
             Draw.roundRect(ctx, x + 18, ry + 4, 18, 18, 3, 0xFF0C0D12);
             if (head != null) ctx.drawTexture(RenderPipelines.GUI_TEXTURED, head, x + 19, ry + 5, 0f, 0f, 16, 16, 32, 32, 32, 32, 0xFFFFFFFF);

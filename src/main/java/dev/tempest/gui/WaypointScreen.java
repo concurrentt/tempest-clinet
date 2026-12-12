@@ -69,7 +69,7 @@ public class WaypointScreen extends Screen {
             float rowHover = Draw.hoverProgress("waypoint-row-" + i, hv);
             int bg = Draw.lerpColor(Draw.card(), Draw.cardHover(), rowHover);
             int border = Draw.lerpColor(Draw.border(), Draw.withAlpha(wp.color, 0xFF), rowHover * 0.35f);
-            Draw.panel(ctx, rx, ry, rw, ROW_H, 7, bg, border);
+            MenuKit.card(ctx, "wp" + i, rx, ry, rw, ROW_H, hv, false, 1f);
             Draw.roundRect(ctx, rx + 4, ry + 6, 2, ROW_H - 12, 1, Draw.withAlpha(wp.color, 0xCC));
             Draw.circle(ctx, rx + 20, ry + ROW_H / 2, 8, Draw.withAlpha(wp.color, 0x28));
             Draw.circle(ctx, rx + 20, ry + ROW_H / 2, 6, wp.color);

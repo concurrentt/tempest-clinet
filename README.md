@@ -1,3 +1,14 @@
+## 0.21.34
+
+- New main menu layout: the logo and the big buttons sit in the middle of the screen; Favorites top-left, your
+  profile top-right and What's new bottom-right; Quit, Check for updates, Fabric mods and "Back to <server>" all
+  live in one bar along the bottom.
+- New module - World Border: always shows the world border, even on servers whose resource pack hides it (like
+  cpvp.gg). Pick stripes, grid or solid, the colour (game / theme / your own), how far away it fades in and how strong
+  it is.
+- Clips: A and D now move the free camera the right way (they were swapped), and dragging to look around turns the
+  view the way you drag.
+
 ## 0.21.33
 
 - New main menu: a column of big buttons on the left (each with an icon and a short line under it - Multiplayer

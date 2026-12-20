@@ -79,6 +79,7 @@ public class ModuleManager {
         register(new BetterWaterModule());
         register(new WeatherFxModule());
         register(new HurtColorModule());
+        register(new WorldBorderModule());
         register(new BreakRingModule());
         register(new ItemCounterModule());
         register(new JumpResetModule());

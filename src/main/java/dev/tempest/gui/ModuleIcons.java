@@ -114,6 +114,7 @@ public final class ModuleIcons {
         MODULES.put("weather_fx", Items.SNOWBALL);
         MODULES.put("pickup_feed", Items.HOPPER);
         MODULES.put("hurt_color", Items.RED_DYE);
+        MODULES.put("world_border", Items.BARRIER);
         MODULES.put("break_ring", Items.IRON_PICKAXE);
         MODULES.put("lag_meter", Items.CLOCK);
         MODULES.put("durability", Items.ANVIL);

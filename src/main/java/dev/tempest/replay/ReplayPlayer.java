@@ -330,8 +330,8 @@ public final class ReplayPlayer {
         double fx = -Math.sin(r), fz = Math.cos(r);           // forward on the ground
         double sx = -fz, sz = fx;                              // right
         double sp = flySpeed * (InputUtil.isKeyPressed(win, GLFW.GLFW_KEY_LEFT_CONTROL) ? 2.5 : 1);
-        cx += (fx * f - sx * s) * sp;
-        cz += (fz * f - sz * s) * sp;
+        cx += (fx * f + sx * s) * sp;                         // D goes right, A goes left
+        cz += (fz * f + sz * s) * sp;
         cy += u * sp;
         placeCamera(false);
     }

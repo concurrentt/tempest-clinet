@@ -225,7 +225,7 @@ public class ReplayScreen extends Screen {
     public boolean mouseDragged(Click click, double dx, double dy) {
         if (ClipExporter.active()) return true;
         if (seekDrag) { seekTo(click.x()); return true; }
-        if (lookDrag) { ReplayPlayer.look(dx * 0.35, dy * 0.35); return true; }
+        if (lookDrag) { ReplayPlayer.look(-dx * 0.35, -dy * 0.35); return true; }   // drag the view like grabbing it
         return super.mouseDragged(click, dx, dy);
     }
 

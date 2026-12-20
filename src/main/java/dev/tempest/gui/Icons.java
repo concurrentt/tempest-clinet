@@ -28,7 +28,7 @@ public final class Icons {
                 {"auto_trade", "swap"}, {"better_water", "bucket"}, {"enemy_armor", "chestplate"}, {"fight_recap", "list"},
                 {"hit_particles", "fireflies"}, {"item_counter", "backpack"}, {"jump_reset", "runner"}, {"mace_effects", "bolt"},
                 {"replay_mod", "film_camera"}, {"target_ring", "crosshair"}, {"view_model", "hotbar"}, {"weather_fx", "snowflake"},
-                {"pickup_feed", "backpack"}, {"hurt_color", "palette"}, {"break_ring", "aperture"}, {"lag_meter", "signal"},
+                {"pickup_feed", "backpack"}, {"hurt_color", "palette"}, {"world_border", "outline_square"}, {"break_ring", "aperture"}, {"lag_meter", "signal"},
                 {"durability", "gauge"},
                 {"fps", "gauge"}, {"cps", "mouse"}, {"keystrokes", "keyboard"}, {"reach", "ruler"},
                 {"combo", "bolt"}, {"target_health", "heart"}, {"potions", "potion"}, {"appleskin", "apple"},

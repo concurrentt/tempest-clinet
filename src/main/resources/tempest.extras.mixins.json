@@ -70,7 +70,8 @@
     "VanillaTabStyleMixin",
     "VanillaCheckboxStyleMixin",
     "VanillaTooltipStyleMixin",
-    "VanillaListEdgeStyleMixin"
+    "VanillaListEdgeStyleMixin",
+    "WorldBorderMixin"
   ],
   "injectors": {
     "defaultRequire": 0
